@@ -61,6 +61,12 @@ var variablesLocalCmd = &cobra.Command{
 			collectionNames[id] = collection.Name
 		}
 
+		// Build variable ID -> name lookup for resolving aliases
+		variableNames := make(map[string]string)
+		for id, variable := range vars.Meta.Variables {
+			variableNames[id] = variable.Name
+		}
+
 		utils.Section("Variable Collections")
 		utils.TableHeader("Name", "Variables", "Modes")
 		for _, collection := range vars.Meta.VariableCollections {
@@ -71,15 +77,17 @@ var variablesLocalCmd = &cobra.Command{
 
 		if len(vars.Meta.Variables) > 0 {
 			utils.Section("Variables")
-			utils.TableHeader("Name", "Type", "Collection")
+			utils.TableHeader("Name", "Type", "Value", "Collection")
 			for _, variable := range vars.Meta.Variables {
 				collectionName := collectionNames[variable.VariableCollectionID]
 				if collectionName == "" {
 					collectionName = variable.VariableCollectionID
 				}
+				value := formatVariableValue(variable.ValuesByMode, variable.ResolvedType, variableNames)
 				utils.TableRow(
 					variable.Name,
 					variable.ResolvedType,
+					value,
 					collectionName,
 				)
 			}
@@ -172,4 +180,97 @@ func init() {
 	variablesCmd.AddCommand(variablesLocalCmd)
 	variablesCmd.AddCommand(variablesPublishedCmd)
 	rootCmd.AddCommand(variablesCmd)
+}
+
+// formatVariableValue formats a variable value from valuesByMode for display
+func formatVariableValue(valuesByMode map[string]interface{}, resolvedType string, variableNames map[string]string) string {
+	if len(valuesByMode) == 0 {
+		return "—"
+	}
+
+	// Get the first mode's value (default mode)
+	var value interface{}
+	for _, v := range valuesByMode {
+		value = v
+		break
+	}
+
+	if value == nil {
+		return "—"
+	}
+
+	// Check if it's a variable alias
+	if m, ok := value.(map[string]interface{}); ok {
+		if typeVal, hasType := m["type"]; hasType && typeVal == "VARIABLE_ALIAS" {
+			if id, hasID := m["id"].(string); hasID {
+				if name, found := variableNames[id]; found {
+					// Truncate long names
+					if len(name) > 25 {
+						return "→ " + name[:22] + "..."
+					}
+					return "→ " + name
+				}
+				return "(alias)"
+			}
+		}
+
+		// Check if it's a color (has r, g, b keys)
+		if r, hasR := m["r"]; hasR {
+			g, _ := m["g"]
+			b, _ := m["b"]
+			a, hasA := m["a"]
+
+			rVal := toFloat(r)
+			gVal := toFloat(g)
+			bVal := toFloat(b)
+
+			if hasA && toFloat(a) < 1.0 {
+				return fmt.Sprintf("rgba(%d, %d, %d, %.2f)",
+					int(rVal*255), int(gVal*255), int(bVal*255), toFloat(a))
+			}
+			return fmt.Sprintf("#%02X%02X%02X",
+				int(rVal*255), int(gVal*255), int(bVal*255))
+		}
+	}
+
+	// Handle primitive types
+	switch resolvedType {
+	case "BOOLEAN":
+		if b, ok := value.(bool); ok {
+			if b {
+				return "true"
+			}
+			return "false"
+		}
+	case "FLOAT":
+		if f, ok := value.(float64); ok {
+			// Format nicely - no decimals if whole number
+			if f == float64(int(f)) {
+				return fmt.Sprintf("%.0f", f)
+			}
+			return fmt.Sprintf("%.2f", f)
+		}
+	case "STRING":
+		if s, ok := value.(string); ok {
+			if len(s) > 30 {
+				return s[:27] + "..."
+			}
+			return s
+		}
+	}
+
+	return fmt.Sprintf("%v", value)
+}
+
+func toFloat(v interface{}) float64 {
+	switch n := v.(type) {
+	case float64:
+		return n
+	case float32:
+		return float64(n)
+	case int:
+		return float64(n)
+	default:
+		return 0
+	}
 }
