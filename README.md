@@ -4,17 +4,34 @@ A CLI for interacting with Figma's REST API.
 
 ## Install
 
-### From GitHub Releases (recommended)
+### Download Binary (no dependencies required)
 
 Download the latest binary for your platform from [Releases](https://github.com/takashimokobe/figma-cli-go/releases).
 
-### With Go
+**macOS / Linux:**
+```bash
+# 1. Download and extract the archive for your platform
+# 2. Move to your PATH and make executable:
+chmod +x fig
+sudo mv fig /usr/local/bin/
+
+# 3. Verify installation:
+fig --version
+```
+
+**Windows:**
+1. Download the `.zip` file for Windows
+2. Extract `fig.exe`
+3. Move it to a folder in your PATH (or add its location to PATH)
+4. Open Command Prompt and run `fig --version`
+
+### With Go (requires Go installed)
 
 ```bash
 go install github.com/takashimokobe/figma-cli-go@latest
 ```
 
-### From Source
+### From Source (requires Go and Make)
 
 ```bash
 git clone https://github.com/takashimokobe/figma-cli-go.git
