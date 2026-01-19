@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/takashimokobe/figma-cli-go/internal/utils"
 
@@ -31,6 +32,10 @@ var rootCmd = &cobra.Command{
 			if err := utils.SetOutputFile(outputFile); err != nil {
 				fmt.Fprintf(os.Stderr, "Error opening output file: %v\n", err)
 				os.Exit(1)
+			}
+			// Enable Markdown format for .md files
+			if strings.HasSuffix(strings.ToLower(outputFile), ".md") {
+				utils.SetMarkdownOutput(true)
 			}
 		}
 	},

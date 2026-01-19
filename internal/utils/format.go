@@ -136,6 +136,17 @@ func Truncate(s string, maxLen int) string {
 
 // Column width settings - compact but readable
 var tableColumnWidths []int
+var markdownOutput bool
+
+// SetMarkdownOutput enables or disables Markdown table format
+func SetMarkdownOutput(enabled bool) {
+	markdownOutput = enabled
+}
+
+// IsMarkdownOutput returns whether Markdown output is enabled
+func IsMarkdownOutput() bool {
+	return markdownOutput
+}
 
 // getColumnWidth returns appropriate width for a header type
 func getColumnWidth(header string) int {
@@ -180,6 +191,22 @@ func TableHeader(headers ...string) {
 		tableColumnWidths[i] = getColumnWidth(h)
 	}
 
+	if markdownOutput {
+		// Markdown table header
+		fmt.Fprint(getWriter(), "|")
+		for _, header := range headers {
+			fmt.Fprintf(getWriter(), " %s |", header)
+		}
+		fmt.Fprintln(getWriter())
+		// Separator line
+		fmt.Fprint(getWriter(), "|")
+		for range headers {
+			fmt.Fprint(getWriter(), " --- |")
+		}
+		fmt.Fprintln(getWriter())
+		return
+	}
+
 	fmt.Fprintln(getWriter())
 	for i, header := range headers {
 		if i > 0 {
@@ -192,6 +219,18 @@ func TableHeader(headers ...string) {
 
 // TableRow prints a table row with aligned columns
 func TableRow(values ...string) {
+	if markdownOutput {
+		// Markdown table row
+		fmt.Fprint(getWriter(), "|")
+		for _, value := range values {
+			// Escape pipe characters in values
+			escaped := strings.ReplaceAll(value, "|", "\\|")
+			fmt.Fprintf(getWriter(), " %s |", escaped)
+		}
+		fmt.Fprintln(getWriter())
+		return
+	}
+
 	for i, value := range values {
 		if i > 0 {
 			fmt.Fprint(getWriter(), " ")
