@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"figma-cli-go/internal/config"
-	"figma-cli-go/internal/utils"
+	"github.com/takashimokobe/figma-cli-go/internal/config"
+	"github.com/takashimokobe/figma-cli-go/internal/utils"
 
 	"github.com/spf13/cobra"
 )

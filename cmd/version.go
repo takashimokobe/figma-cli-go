@@ -3,7 +3,7 @@ package cmd
 import (
 	"fmt"
 
-	"figma-cli-go/internal/utils"
+	"github.com/takashimokobe/figma-cli-go/internal/utils"
 
 	"github.com/spf13/cobra"
 )

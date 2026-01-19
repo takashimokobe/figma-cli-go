@@ -1,11 +1,23 @@
 # fig
 
-A CLI built with Go. Use it interact with and pull from Figma's REST api.
+A CLI for interacting with Figma's REST API.
 
 ## Install
 
+### From GitHub Releases (recommended)
+
+Download the latest binary for your platform from [Releases](https://github.com/takashimokobe/figma-cli-go/releases).
+
+### With Go
+
 ```bash
-git clone https://github.com/your-username/figma-cli-go.git
+go install github.com/takashimokobe/figma-cli-go@latest
+```
+
+### From Source
+
+```bash
+git clone https://github.com/takashimokobe/figma-cli-go.git
 cd figma-cli-go
 make build && make install
 ```
@@ -24,11 +36,17 @@ fig auth set --token figd_your_token_here
 # Get file info
 fig file get <file-key-or-url>
 
-# Get file info as json
+# Get file info as JSON
 fig file get <file-key-or-url> --json -o dist/file.json
 
-# Export images
-fig image <file-key> --ids "1:23"
+# Export images by node ID
+fig image <file-key> --ids "1:23,4:56"
+
+# Export all components from a file
+fig image <file-key> --components
+
+# Export components and download to directory
+fig image <file-key> --components --dir ./icons
 
 # List comments
 fig comments list <file-key>
@@ -44,14 +62,28 @@ fig file get myfile
 fig auth set|status|logout   Manage authentication
 fig alias set|list|get|del   Manage file aliases
 fig file get|meta|nodes      Get file information
-fig image                    Export images
+fig image                    Export images from nodes
 fig comments list|add|del    Manage comments
 fig projects list|files      List projects/files
 fig variables local|pub      Get variables
+fig analytics                Library analytics (Enterprise)
 fig me                       Current user info
+fig version                  Show version info
 ```
 
-## Options
+## Image Export Options
+
+```text
+--ids, -i         Comma-separated node IDs to export
+--components      Export all components in the file
+--format, -f      Image format: svg (default), png, jpg, pdf
+--scale, -s       Scale factor: 1, 2, 4
+--dir, -d         Download images to directory
+--limit, -l       Limit number of images (0 = all)
+--svg-include-id  Include node ID in SVG output
+```
+
+## Global Options
 
 All commands support:
 

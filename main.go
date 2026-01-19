@@ -1,7 +1,7 @@
 package main
 
 import (
-	"figma-cli-go/cmd"
+	"github.com/takashimokobe/figma-cli-go/cmd"
 )
 
 var (

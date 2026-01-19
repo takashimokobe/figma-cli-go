@@ -3,9 +3,9 @@ package cmd
 import (
 	"fmt"
 
-	"figma-cli-go/internal/config"
-	"figma-cli-go/internal/figma"
-	"figma-cli-go/internal/utils"
+	"github.com/takashimokobe/figma-cli-go/internal/config"
+	"github.com/takashimokobe/figma-cli-go/internal/figma"
+	"github.com/takashimokobe/figma-cli-go/internal/utils"
 )
 
 // getClient creates a Figma API client from saved config

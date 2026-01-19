@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"figma-cli-go/internal/figma"
-	"figma-cli-go/internal/utils"
+	"github.com/takashimokobe/figma-cli-go/internal/figma"
+	"github.com/takashimokobe/figma-cli-go/internal/utils"
 
 	"github.com/spf13/cobra"
 )
@@ -457,8 +457,8 @@ func injectSVGDescription(svgContent []byte, description string) []byte {
 		return svgContent // Malformed SVG, return as-is
 	}
 
-	// Check if <desc> already exists
-	if strings.Contains(svgStr[:svgTagEnd+1], "<desc>") {
+	// Check if <desc> already exists anywhere in the SVG
+	if strings.Contains(svgStr, "<desc>") {
 		return svgContent // Already has description, return as-is
 	}
 

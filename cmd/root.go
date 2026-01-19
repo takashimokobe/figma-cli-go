@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"figma-cli-go/internal/utils"
+	"github.com/takashimokobe/figma-cli-go/internal/utils"
 
 	"github.com/spf13/cobra"
 )

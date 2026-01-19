@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"figma-cli-go/internal/figma"
-	"figma-cli-go/internal/utils"
+	"github.com/takashimokobe/figma-cli-go/internal/figma"
+	"github.com/takashimokobe/figma-cli-go/internal/utils"
 
 	"github.com/spf13/cobra"
 )

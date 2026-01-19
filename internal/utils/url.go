@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"figma-cli-go/internal/config"
+	"github.com/takashimokobe/figma-cli-go/internal/config"
 )
 
 // ExtractFileKey extracts the file key from a Figma URL, alias, or returns the input if it's already a key

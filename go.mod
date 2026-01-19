@@ -1,4 +1,4 @@
-module figma-cli-go
+module github.com/takashimokobe/figma-cli-go
 
 go 1.25.6
 
