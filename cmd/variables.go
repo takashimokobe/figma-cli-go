@@ -80,8 +80,10 @@ var variablesLocalCmd = &cobra.Command{
 		if len(vars.Meta.Variables) > 0 {
 			// Sort variables by name
 			sortedVars := make([]*figma.Variable, 0, len(vars.Meta.Variables))
+			typeCounts := make(map[string]int)
 			for _, v := range vars.Meta.Variables {
 				sortedVars = append(sortedVars, v)
+				typeCounts[v.ResolvedType]++
 			}
 			sort.Slice(sortedVars, func(i, j int) bool {
 				return sortedVars[i].Name < sortedVars[j].Name
@@ -108,6 +110,15 @@ var variablesLocalCmd = &cobra.Command{
 					androidSyntax,
 				)
 			}
+
+			// Print summary
+			utils.Section("Summary")
+			for _, t := range []string{"COLOR", "FLOAT", "STRING", "BOOLEAN"} {
+				if count, ok := typeCounts[t]; ok && count > 0 {
+					utils.KeyValue(t, fmt.Sprintf("%d", count))
+				}
+			}
+			utils.KeyValue("Total", fmt.Sprintf("%d", len(sortedVars)))
 		}
 		fmt.Fprintln(utils.GetOutputWriter())
 		return nil
@@ -188,8 +199,9 @@ var variablesPublishedCmd = &cobra.Command{
 		}
 
 		if len(vars.Meta.Variables) > 0 {
-			// Sort variables by name
+			// Sort variables by name and count types
 			sortedVars := make([]*figma.Variable, 0, len(vars.Meta.Variables))
+			typeCounts := make(map[string]int)
 			for _, v := range vars.Meta.Variables {
 				sortedVars = append(sortedVars, v)
 			}
@@ -207,6 +219,7 @@ var variablesPublishedCmd = &cobra.Command{
 				// Look up local variable by key to get type, value, and codeSyntax
 				if localVar, found := localVarByKey[variable.Key]; found {
 					varType = localVar.ResolvedType
+					typeCounts[varType]++
 					value = formatVariableValue(localVar.ValuesByMode, localVar.ResolvedType, localVarNames)
 					if localVar.CodeSyntax != nil {
 						webSyntax = localVar.CodeSyntax["WEB"]
@@ -220,6 +233,15 @@ var variablesPublishedCmd = &cobra.Command{
 					webSyntax,
 				)
 			}
+
+			// Print summary
+			utils.Section("Summary")
+			for _, t := range []string{"COLOR", "FLOAT", "STRING", "BOOLEAN"} {
+				if count, ok := typeCounts[t]; ok && count > 0 {
+					utils.KeyValue(t, fmt.Sprintf("%d", count))
+				}
+			}
+			utils.KeyValue("Total", fmt.Sprintf("%d", len(sortedVars)))
 		}
 		fmt.Fprintln(utils.GetOutputWriter())
 		return nil
