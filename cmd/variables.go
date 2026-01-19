@@ -210,7 +210,8 @@ func formatVariableValue(valuesByMode map[string]interface{}, resolvedType strin
 					}
 					return "→ " + name
 				}
-				return "(alias)"
+				// External alias - can't resolve name from external library
+				return "(lib)"
 			}
 		}
 
