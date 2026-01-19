@@ -77,18 +77,24 @@ var variablesLocalCmd = &cobra.Command{
 
 		if len(vars.Meta.Variables) > 0 {
 			utils.Section("Variables")
-			utils.TableHeader("Name", "Type", "Value", "Collection")
+			utils.TableHeader("Name", "Type", "Value", "Web", "iOS", "Android")
 			for _, variable := range vars.Meta.Variables {
-				collectionName := collectionNames[variable.VariableCollectionID]
-				if collectionName == "" {
-					collectionName = variable.VariableCollectionID
-				}
 				value := formatVariableValue(variable.ValuesByMode, variable.ResolvedType, variableNames)
+				webSyntax := ""
+				iosSyntax := ""
+				androidSyntax := ""
+				if variable.CodeSyntax != nil {
+					webSyntax = variable.CodeSyntax["WEB"]
+					iosSyntax = variable.CodeSyntax["iOS"]
+					androidSyntax = variable.CodeSyntax["ANDROID"]
+				}
 				utils.TableRow(
 					variable.Name,
 					variable.ResolvedType,
 					value,
-					collectionName,
+					webSyntax,
+					iosSyntax,
+					androidSyntax,
 				)
 			}
 		}

@@ -154,6 +154,12 @@ func getColumnWidth(header string) int {
 		return 50
 	case "Week":
 		return 12
+	case "Value":
+		return 28
+	case "Web":
+		return 40
+	case "iOS", "Android":
+		return 30
 	default:
 		width := len(header)
 		if width < 8 {
