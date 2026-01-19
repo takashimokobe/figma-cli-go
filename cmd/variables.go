@@ -162,6 +162,7 @@ var variablesPublishedCmd = &cobra.Command{
 
 		if len(vars.Meta.Variables) > 0 {
 			utils.Section("Variables")
+			// Note: Published variables API doesn't include codeSyntax or valuesByMode
 			utils.TableHeader("Name", "Collection")
 			for _, variable := range vars.Meta.Variables {
 				collectionName := collectionNames[variable.VariableCollectionID]
