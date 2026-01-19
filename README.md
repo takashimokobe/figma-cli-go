@@ -1,6 +1,6 @@
 # fig
 
-A CLI for the Figma API.
+A CLI built with Go. Use it interact with and pull from Figma's REST api.
 
 ## Install
 
@@ -23,6 +23,9 @@ fig auth set --token figd_your_token_here
 ```bash
 # Get file info
 fig file get <file-key-or-url>
+
+# Get file info as json
+fig file get <file-key-or-url> --json -o dist/file.json
 
 # Export images
 fig image <file-key> --ids "1:23"
