@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/takashimokobe/figma-cli-go/internal/figma"
 	"github.com/takashimokobe/figma-cli-go/internal/utils"
@@ -234,11 +235,13 @@ func formatVariableValue(valuesByMode map[string]interface{}, resolvedType strin
 		if typeVal, hasType := m["type"]; hasType && typeVal == "VARIABLE_ALIAS" {
 			if id, hasID := m["id"].(string); hasID {
 				if name, found := variableNames[id]; found {
+					// Clean up the name (e.g., Neutral/NeutralA200 -> neutral/A200)
+					cleanName := cleanVariableName(name)
 					// Truncate long names
-					if len(name) > 25 {
-						return "→ " + name[:22] + "..."
+					if len(cleanName) > 25 {
+						return "→ " + cleanName[:22] + "..."
 					}
-					return "→ " + name
+					return "→ " + cleanName
 				}
 				// External alias - can't resolve name from external library
 				return "(lib)"
@@ -304,4 +307,27 @@ func toFloat(v interface{}) float64 {
 	default:
 		return 0
 	}
+}
+
+// cleanVariableName cleans up variable names like "Neutral/NeutralA200" to "neutral/A200"
+func cleanVariableName(name string) string {
+	// Check if name contains a slash
+	if !strings.Contains(name, "/") {
+		return strings.ToLower(name)
+	}
+
+	parts := strings.SplitN(name, "/", 2)
+	if len(parts) != 2 {
+		return strings.ToLower(name)
+	}
+
+	folder := parts[0]
+	filename := parts[1]
+
+	// If filename starts with folder name (case-insensitive), remove that prefix
+	if strings.HasPrefix(strings.ToLower(filename), strings.ToLower(folder)) {
+		filename = filename[len(folder):]
+	}
+
+	return strings.ToLower(folder) + "/" + filename
 }
