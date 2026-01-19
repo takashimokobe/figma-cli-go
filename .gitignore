@@ -1,0 +1,26 @@
+# Binary
+fig
+fig.exe
+
+# Build artifacts
+dist/
+release/
+
+# Test coverage
+coverage.out
+coverage.html
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Docs (except README)
+*.md
+!README.md
