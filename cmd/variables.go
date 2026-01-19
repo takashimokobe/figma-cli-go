@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/takashimokobe/figma-cli-go/internal/figma"
@@ -77,9 +78,18 @@ var variablesLocalCmd = &cobra.Command{
 		}
 
 		if len(vars.Meta.Variables) > 0 {
+			// Sort variables by name
+			sortedVars := make([]*figma.Variable, 0, len(vars.Meta.Variables))
+			for _, v := range vars.Meta.Variables {
+				sortedVars = append(sortedVars, v)
+			}
+			sort.Slice(sortedVars, func(i, j int) bool {
+				return sortedVars[i].Name < sortedVars[j].Name
+			})
+
 			utils.Section("Variables")
 			utils.TableHeader("Name", "Type", "Value", "Web", "iOS", "Android")
-			for _, variable := range vars.Meta.Variables {
+			for _, variable := range sortedVars {
 				value := formatVariableValue(variable.ValuesByMode, variable.ResolvedType, variableNames)
 				webSyntax := ""
 				iosSyntax := ""
@@ -178,9 +188,18 @@ var variablesPublishedCmd = &cobra.Command{
 		}
 
 		if len(vars.Meta.Variables) > 0 {
+			// Sort variables by name
+			sortedVars := make([]*figma.Variable, 0, len(vars.Meta.Variables))
+			for _, v := range vars.Meta.Variables {
+				sortedVars = append(sortedVars, v)
+			}
+			sort.Slice(sortedVars, func(i, j int) bool {
+				return sortedVars[i].Name < sortedVars[j].Name
+			})
+
 			utils.Section("Variables")
 			utils.TableHeader("Name", "Value", "Web")
-			for _, variable := range vars.Meta.Variables {
+			for _, variable := range sortedVars {
 				value := ""
 				webSyntax := ""
 
