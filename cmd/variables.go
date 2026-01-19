@@ -198,13 +198,15 @@ var variablesPublishedCmd = &cobra.Command{
 			})
 
 			utils.Section("Variables")
-			utils.TableHeader("Name", "Value", "Web")
+			utils.TableHeader("Name", "Type", "Value", "Web")
 			for _, variable := range sortedVars {
+				varType := ""
 				value := ""
 				webSyntax := ""
 
-				// Look up local variable by key to get value and codeSyntax
+				// Look up local variable by key to get type, value, and codeSyntax
 				if localVar, found := localVarByKey[variable.Key]; found {
+					varType = localVar.ResolvedType
 					value = formatVariableValue(localVar.ValuesByMode, localVar.ResolvedType, localVarNames)
 					if localVar.CodeSyntax != nil {
 						webSyntax = localVar.CodeSyntax["WEB"]
@@ -213,6 +215,7 @@ var variablesPublishedCmd = &cobra.Command{
 
 				utils.TableRow(
 					variable.Name,
+					varType,
 					value,
 					webSyntax,
 				)
