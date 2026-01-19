@@ -120,10 +120,16 @@ var variablesPublishedCmd = &cobra.Command{
 		}
 
 		var vars *figma.VariablesResponse
-		err = utils.WithSpinner("Fetching published variables", func() error {
+		var localVars *figma.VariablesResponse
+		err = utils.WithSpinner("Fetching variables", func() error {
 			var err error
 			vars, err = client.GetPublishedVariables(fileKey)
-			return err
+			if err != nil {
+				return err
+			}
+			// Also fetch local variables to get values and code syntax
+			localVars, _ = client.GetLocalVariables(fileKey)
+			return nil
 		})
 		if err != nil {
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch published variables from file: %s\n\nNote: Variables require Enterprise plan and file_variables:read scope", fileKey))
@@ -153,6 +159,16 @@ var variablesPublishedCmd = &cobra.Command{
 			collectionVarCount[variable.VariableCollectionID]++
 		}
 
+		// Build lookup from variable key to local variable data (value, codeSyntax)
+		localVarByKey := make(map[string]*figma.Variable)
+		localVarNames := make(map[string]string)
+		if localVars != nil && localVars.Meta != nil {
+			for id, v := range localVars.Meta.Variables {
+				localVarByKey[v.Key] = v
+				localVarNames[id] = v.Name
+			}
+		}
+
 		utils.Section("Variable Collections")
 		utils.TableHeader("Name", "Variables")
 		for id, collection := range vars.Meta.VariableCollections {
@@ -162,16 +178,23 @@ var variablesPublishedCmd = &cobra.Command{
 
 		if len(vars.Meta.Variables) > 0 {
 			utils.Section("Variables")
-			// Note: Published variables API doesn't include codeSyntax or valuesByMode
-			utils.TableHeader("Name", "Collection")
+			utils.TableHeader("Name", "Value", "Web")
 			for _, variable := range vars.Meta.Variables {
-				collectionName := collectionNames[variable.VariableCollectionID]
-				if collectionName == "" {
-					collectionName = variable.VariableCollectionID
+				value := ""
+				webSyntax := ""
+
+				// Look up local variable by key to get value and codeSyntax
+				if localVar, found := localVarByKey[variable.Key]; found {
+					value = formatVariableValue(localVar.ValuesByMode, localVar.ResolvedType, localVarNames)
+					if localVar.CodeSyntax != nil {
+						webSyntax = localVar.CodeSyntax["WEB"]
+					}
 				}
+
 				utils.TableRow(
 					variable.Name,
-					collectionName,
+					value,
+					webSyntax,
 				)
 			}
 		}
