@@ -55,24 +55,32 @@ var variablesLocalCmd = &cobra.Command{
 			return nil
 		}
 
+		// Build collection ID -> name lookup
+		collectionNames := make(map[string]string)
+		for id, collection := range vars.Meta.VariableCollections {
+			collectionNames[id] = collection.Name
+		}
+
 		utils.Section("Variable Collections")
-		utils.TableHeader("ID", "Name", "Key", "Variables", "Modes")
+		utils.TableHeader("Name", "Variables", "Modes")
 		for _, collection := range vars.Meta.VariableCollections {
 			varCount := fmt.Sprintf("%d", len(collection.VariableIDs))
 			modeCount := fmt.Sprintf("%d", len(collection.Modes))
-			utils.TableRow(collection.ID, collection.Name, collection.Key, varCount, modeCount)
+			utils.TableRow(collection.Name, varCount, modeCount)
 		}
 
 		if len(vars.Meta.Variables) > 0 {
 			utils.Section("Variables")
-			utils.TableHeader("ID", "Name", "Key", "Type", "Collection")
+			utils.TableHeader("Name", "Type", "Collection")
 			for _, variable := range vars.Meta.Variables {
+				collectionName := collectionNames[variable.VariableCollectionID]
+				if collectionName == "" {
+					collectionName = variable.VariableCollectionID
+				}
 				utils.TableRow(
-					variable.ID,
 					variable.Name,
-					variable.Key,
 					variable.ResolvedType,
-					variable.VariableCollectionID,
+					collectionName,
 				)
 			}
 		}
@@ -120,23 +128,31 @@ var variablesPublishedCmd = &cobra.Command{
 			return nil
 		}
 
+		// Build collection ID -> name lookup
+		collectionNames := make(map[string]string)
+		for id, collection := range vars.Meta.VariableCollections {
+			collectionNames[id] = collection.Name
+		}
+
 		utils.Section("Variable Collections")
-		utils.TableHeader("ID", "Name", "Key", "Variables")
+		utils.TableHeader("Name", "Variables")
 		for _, collection := range vars.Meta.VariableCollections {
 			varCount := fmt.Sprintf("%d", len(collection.VariableIDs))
-			utils.TableRow(collection.ID, collection.Name, collection.Key, varCount)
+			utils.TableRow(collection.Name, varCount)
 		}
 
 		if len(vars.Meta.Variables) > 0 {
 			utils.Section("Variables")
-			utils.TableHeader("ID", "Name", "Key", "Type", "Collection")
+			utils.TableHeader("Name", "Type", "Collection")
 			for _, variable := range vars.Meta.Variables {
+				collectionName := collectionNames[variable.VariableCollectionID]
+				if collectionName == "" {
+					collectionName = variable.VariableCollectionID
+				}
 				utils.TableRow(
-					variable.ID,
 					variable.Name,
-					variable.Key,
 					variable.ResolvedType,
-					variable.VariableCollectionID,
+					collectionName,
 				)
 			}
 		}
