@@ -207,15 +207,15 @@ type Variable struct {
 
 // VariablesResponse represents the response from variables endpoints
 type VariablesResponse struct {
-	Meta                *VariablesMeta                 `json:"meta,omitempty"`
-	VariableCollections map[string]*VariableCollection `json:"variableCollections,omitempty"`
-	Variables           map[string]*Variable           `json:"variables,omitempty"`
-	TempIDToRealID      map[string]string              `json:"tempIdToRealId,omitempty"`
+	Status int            `json:"status,omitempty"`
+	Error  bool           `json:"error,omitempty"`
+	Meta   *VariablesMeta `json:"meta,omitempty"`
 }
 
-// VariablesMeta represents metadata in variables response
+// VariablesMeta represents metadata in variables response (contains the actual data)
 type VariablesMeta struct {
-	VariablesServerSchemaVersion int `json:"variablesServerSchemaVersion"`
+	VariableCollections map[string]*VariableCollection `json:"variableCollections,omitempty"`
+	Variables           map[string]*Variable           `json:"variables,omitempty"`
 }
 
 // VariablesRequest represents a request to create/update/delete variables

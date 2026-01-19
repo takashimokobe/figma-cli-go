@@ -9,6 +9,7 @@ A CLI for interacting with Figma's REST API.
 Download the latest binary for your platform from [Releases](https://github.com/takashimokobe/figma-cli-go/releases).
 
 **macOS:**
+
 ```bash
 # 1. Download and extract the .tar.gz for your Mac (arm64 for Apple Silicon, x86_64 for Intel)
 # 2. Open Terminal and run these commands:
@@ -21,6 +22,7 @@ fig --version
 ```
 
 **Linux:**
+
 ```bash
 cd ~/Downloads
 chmod +x fig
@@ -29,6 +31,7 @@ fig --version
 ```
 
 **Windows:**
+
 1. Download the `.zip` file for Windows
 2. Extract `fig.exe` to a folder (e.g., `C:\tools\`)
 3. Double-click `fig.exe` to run, or open Command Prompt in that folder and type `fig`

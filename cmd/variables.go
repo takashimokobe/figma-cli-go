@@ -50,23 +50,23 @@ var variablesLocalCmd = &cobra.Command{
 		}
 
 		utils.Header("LOCAL VARIABLES")
-		if len(vars.VariableCollections) == 0 {
+		if vars.Meta == nil || len(vars.Meta.VariableCollections) == 0 {
 			utils.EmptyState("No variable collections found")
 			return nil
 		}
 
 		utils.Section("Variable Collections")
 		utils.TableHeader("ID", "Name", "Key", "Variables", "Modes")
-		for _, collection := range vars.VariableCollections {
+		for _, collection := range vars.Meta.VariableCollections {
 			varCount := fmt.Sprintf("%d", len(collection.VariableIDs))
 			modeCount := fmt.Sprintf("%d", len(collection.Modes))
 			utils.TableRow(collection.ID, collection.Name, collection.Key, varCount, modeCount)
 		}
 
-		if len(vars.Variables) > 0 {
+		if len(vars.Meta.Variables) > 0 {
 			utils.Section("Variables")
 			utils.TableHeader("ID", "Name", "Key", "Type", "Collection")
-			for _, variable := range vars.Variables {
+			for _, variable := range vars.Meta.Variables {
 				utils.TableRow(
 					variable.ID,
 					variable.Name,
@@ -115,22 +115,22 @@ var variablesPublishedCmd = &cobra.Command{
 		}
 
 		utils.Header("PUBLISHED VARIABLES")
-		if len(vars.VariableCollections) == 0 {
+		if vars.Meta == nil || len(vars.Meta.VariableCollections) == 0 {
 			utils.EmptyState("No variable collections found")
 			return nil
 		}
 
 		utils.Section("Variable Collections")
 		utils.TableHeader("ID", "Name", "Key", "Variables")
-		for _, collection := range vars.VariableCollections {
+		for _, collection := range vars.Meta.VariableCollections {
 			varCount := fmt.Sprintf("%d", len(collection.VariableIDs))
 			utils.TableRow(collection.ID, collection.Name, collection.Key, varCount)
 		}
 
-		if len(vars.Variables) > 0 {
+		if len(vars.Meta.Variables) > 0 {
 			utils.Section("Variables")
 			utils.TableHeader("ID", "Name", "Key", "Type", "Collection")
-			for _, variable := range vars.Variables {
+			for _, variable := range vars.Meta.Variables {
 				utils.TableRow(
 					variable.ID,
 					variable.Name,

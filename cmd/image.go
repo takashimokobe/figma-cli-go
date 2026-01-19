@@ -257,7 +257,7 @@ func sanitizeFilename(name string) string {
 // Tracks nested containers: CANVAS (page) -> FRAME/SECTION -> component
 func buildParentContainerMap(node *figma.Node, containerPath []string, containerMap map[string]string) {
 	currentPath := containerPath
-	
+
 	// Update path if this is a CANVAS (page) or a FRAME/SECTION
 	if node.Type == "CANVAS" || node.Type == "FRAME" || node.Type == "SECTION" {
 		// Start new path at CANVAS, append for nested FRAME/SECTION
@@ -267,7 +267,7 @@ func buildParentContainerMap(node *figma.Node, containerPath []string, container
 			currentPath = append(containerPath, node.Name)
 		}
 	}
-	
+
 	// If this is a component, store its parent container path
 	if node.Type == "COMPONENT" || node.Type == "COMPONENT_SET" {
 		if len(currentPath) > 0 {
@@ -275,7 +275,7 @@ func buildParentContainerMap(node *figma.Node, containerPath []string, container
 			containerMap[node.ID] = strings.Join(currentPath, "/")
 		}
 	}
-	
+
 	// Recursively process children
 	for _, child := range node.Children {
 		buildParentContainerMap(child, currentPath, containerMap)
@@ -301,9 +301,9 @@ func formatComponentPath(name string, format string, parentContainerPath string)
 			}
 		}
 	}
-	
+
 	parts := strings.SplitN(name, "_", 2)
-	
+
 	if len(parts) == 2 {
 		// Has underscore: split into folder and filename
 		folderPrefix := strings.TrimSpace(parts[0])
@@ -311,13 +311,13 @@ func formatComponentPath(name string, format string, parentContainerPath string)
 		folderPrefix = strings.ReplaceAll(folderPrefix, "↳-", "")
 		folderPrefix = strings.ToLower(folderPrefix)
 		folderPrefix = strings.ReplaceAll(folderPrefix, " ", "-")
-		
+
 		// Check if this folder matches the last folder in parent container path
 		// If so, skip adding it to avoid duplication
 		if len(folders) == 0 || folders[len(folders)-1] != folderPrefix {
 			folders = append(folders, folderPrefix)
 		}
-		
+
 		filePart := strings.TrimSpace(parts[1])
 		// Replace spaces with hyphens and lowercase
 		filePart = strings.ToLower(filePart)
@@ -329,7 +329,7 @@ func formatComponentPath(name string, format string, parentContainerPath string)
 		filePart = strings.ReplaceAll(filePart, " ", "-")
 		filename = fmt.Sprintf("%s.%s", filePart, format)
 	}
-	
+
 	return folders, filename
 }
 
@@ -337,7 +337,7 @@ func formatComponentPath(name string, format string, parentContainerPath string)
 // Returns downloaded count, failed count, map of failed items with reasons, and error
 func downloadImages(images map[string]string, dir string, format string, componentNames map[string]string, componentDescriptions map[string]string, parentContainers map[string]string) (downloaded int, failed int, failedItems map[string]string, err error) {
 	failedItems = make(map[string]string)
-	
+
 	// Create directory if it doesn't exist
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return 0, 0, nil, fmt.Errorf("failed to create directory: %w", err)
@@ -354,7 +354,7 @@ func downloadImages(images map[string]string, dir string, format string, compone
 		var filename string
 		var targetDir string
 		var displayName string
-		
+
 		if name, ok := componentNames[nodeID]; ok && name != "" {
 			displayName = name
 			safeName := sanitizeFilename(name)
@@ -372,14 +372,14 @@ func downloadImages(images map[string]string, dir string, format string, compone
 			filename = fmt.Sprintf("%s.%s", safeNodeID, format)
 			targetDir = dir
 		}
-		
+
 		// Create folder if needed
 		if err := os.MkdirAll(targetDir, 0755); err != nil {
 			failed++
 			failedItems[displayName] = fmt.Sprintf("failed to create directory: %v", err)
 			continue
 		}
-		
+
 		filepath := filepath.Join(targetDir, filename)
 
 		// Download image
