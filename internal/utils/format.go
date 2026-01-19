@@ -143,30 +143,30 @@ func getColumnWidth(header string) int {
 	case "Node ID", "ID":
 		return 12
 	case "Key", "File Key", "Project ID":
-		return 24
+		return 28
 	case "Name", "Component", "Style", "Variable", "File":
-		return 24
+		return 32
 	case "Type":
 		return 10
 	case "Description":
-		return 30
+		return 40
 	case "Image URL", "URL":
-		return 50
+		return 60
 	case "Week":
 		return 12
 	case "Value":
-		return 28
+		return 32
 	case "Web":
-		return 40
+		return 48
 	case "iOS", "Android":
-		return 30
+		return 36
 	default:
 		width := len(header)
-		if width < 8 {
-			return 8
+		if width < 10 {
+			return 10
 		}
-		if width > 24 {
-			return 24
+		if width > 32 {
+			return 32
 		}
 		return width
 	}
