@@ -128,22 +128,27 @@ var variablesPublishedCmd = &cobra.Command{
 			return nil
 		}
 
-		// Build collection ID -> name lookup
+		// Build collection ID -> name lookup and count variables per collection
 		collectionNames := make(map[string]string)
+		collectionVarCount := make(map[string]int)
 		for id, collection := range vars.Meta.VariableCollections {
 			collectionNames[id] = collection.Name
+			collectionVarCount[id] = 0
+		}
+		for _, variable := range vars.Meta.Variables {
+			collectionVarCount[variable.VariableCollectionID]++
 		}
 
 		utils.Section("Variable Collections")
 		utils.TableHeader("Name", "Variables")
-		for _, collection := range vars.Meta.VariableCollections {
-			varCount := fmt.Sprintf("%d", len(collection.VariableIDs))
+		for id, collection := range vars.Meta.VariableCollections {
+			varCount := fmt.Sprintf("%d", collectionVarCount[id])
 			utils.TableRow(collection.Name, varCount)
 		}
 
 		if len(vars.Meta.Variables) > 0 {
 			utils.Section("Variables")
-			utils.TableHeader("Name", "Type", "Collection")
+			utils.TableHeader("Name", "Collection")
 			for _, variable := range vars.Meta.Variables {
 				collectionName := collectionNames[variable.VariableCollectionID]
 				if collectionName == "" {
@@ -151,7 +156,6 @@ var variablesPublishedCmd = &cobra.Command{
 				}
 				utils.TableRow(
 					variable.Name,
-					variable.ResolvedType,
 					collectionName,
 				)
 			}
