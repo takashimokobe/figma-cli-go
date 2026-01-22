@@ -1,0 +1,14 @@
+
+[1m[36mFILE INFORMATION[0m
+  [2mName:[0m Canvas Tokens v3
+  [2mLast Modified:[0m Jan 17, 2026 2:20 AM
+  [2mVersion:[0m 2309840529226654966
+  [2mEditor Type:[0m figma
+  [2mThumbnail:[0m https://s3-alpha.figma.com/thumbnails/4b289a60-9b0f-4142-b493-5f1071a8c7be?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIAQ4GOSFWC5DQLXUOW%2F20260118%2Fus-west-2%2Fs3%2Faws4_request&X-Amz-Date=20260118T120000Z&X-Amz-Expires=604800&X-Amz-SignedHeaders=host&X-Amz-Signature=f024def6fc6f01e22c28ff36864e06d2cc457787d3ad483778f44f8be41db3cb
+
+[1mStatistics[0m
+  [2mPages:[0m 15
+  [2mComponents:[0m 144
+  [2mComponent Sets:[0m 59
+  [2mStyles:[0m 193
+
