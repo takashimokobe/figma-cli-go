@@ -158,7 +158,7 @@ var fileGetCmd = &cobra.Command{
 				displayStyles(file)
 			}
 			if showVariables {
-				displayVariables(file, fileKey)
+				displayVariables(fileKey)
 			}
 			if showMetrics {
 				displayMetrics(file)
@@ -258,7 +258,7 @@ func displayStyles(file *figma.FileResponse) {
 }
 
 // displayVariables shows variable information (note: variables require separate API call)
-func displayVariables(file *figma.FileResponse, fileKey string) {
+func displayVariables(fileKey string) {
 	utils.Header("VARIABLES")
 
 	utils.Info("Variables are not included in file response. Use 'fig variables local' or 'fig variables published' to view variables.")
@@ -541,8 +541,83 @@ func init() {
 	fileNodesCmd.Flags().StringP("geometry", "g", "", "Include geometry paths")
 	fileNodesCmd.Flags().Bool("json", false, "Output as JSON")
 
+var fileVersionsCmd = &cobra.Command{
+	Use:   "versions [file-key]",
+	Short: "Get file version history",
+	Long:  "Retrieve version history for a Figma file",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		fileKey := utils.ExtractFileKey(args[0])
+		if err := validateFileKey(fileKey); err != nil {
+			return err
+		}
+
+		client, err := getClient()
+		if err != nil {
+			return handleAPIError(err, "Failed to initialize API client")
+		}
+
+		utils.ShowSpinner("Fetching file versions...")
+		versionsResp, err := client.GetFileVersions(fileKey)
+		utils.HideSpinner()
+
+		if err != nil {
+			return handleAPIError(err, "Failed to fetch file versions")
+		}
+
+		jsonOutput, _ := cmd.Flags().GetBool("json")
+		if jsonOutput {
+			jsonData, err := json.MarshalIndent(versionsResp, "", "  ")
+			if err != nil {
+				return fmt.Errorf("failed to marshal JSON: %w", err)
+			}
+			utils.Output(string(jsonData))
+			return nil
+		}
+
+		displayVersions(versionsResp)
+		return nil
+	},
+}
+
+func displayVersions(versionsResp *figma.VersionsResponse) {
+	utils.Header("FILE VERSIONS")
+
+	if len(versionsResp.Versions) == 0 {
+		utils.EmptyState("No versions found")
+		return
+	}
+
+	utils.KeyValue("Total Versions", fmt.Sprintf("%d", len(versionsResp.Versions)))
+	utils.Section("Version History")
+
+	utils.TableHeader("ID", "Label", "Created At", "User", "Description")
+	for _, version := range versionsResp.Versions {
+		label := version.Label
+		if label == "" {
+			label = "-"
+		}
+		user := "-"
+		if version.User != nil {
+			if version.User.Handle != "" {
+				user = version.User.Handle
+			} else if version.User.Email != "" {
+				user = version.User.Email
+			}
+		}
+		desc := version.Description
+		if desc == "" {
+			desc = "-"
+		}
+		createdAt := utils.FormatDate(version.CreatedAt)
+		utils.TableRow(version.ID, label, createdAt, user, desc)
+	}
+}
+
 	fileCmd.AddCommand(fileGetCmd)
 	fileCmd.AddCommand(fileMetaCmd)
 	fileCmd.AddCommand(fileNodesCmd)
+	fileCmd.AddCommand(fileVersionsCmd)
+	fileVersionsCmd.Flags().Bool("json", false, "Output as JSON")
 	rootCmd.AddCommand(fileCmd)
 }

@@ -1,5 +1,66 @@
 package figma
 
+// NodeType constants
+const (
+	NodeTypeDocument       = "DOCUMENT"
+	NodeTypeCanvas         = "CANVAS"
+	NodeTypeFrame          = "FRAME"
+	NodeTypeGroup          = "GROUP"
+	NodeTypeVector         = "VECTOR"
+	NodeTypeBoolean        = "BOOLEAN"
+	NodeTypeStar           = "STAR"
+	NodeTypeLine           = "LINE"
+	NodeTypeEllipse        = "ELLIPSE"
+	NodeTypeRegularPolygon = "REGULAR_POLYGON"
+	NodeTypeRectangle      = "RECTANGLE"
+	NodeTypeText           = "TEXT"
+	NodeTypeSlice          = "SLICE"
+	NodeTypeComponent      = "COMPONENT"
+	NodeTypeInstance       = "INSTANCE"
+)
+
+// BlendMode constants
+const (
+	BlendModePassThrough = "PASS_THROUGH"
+	BlendModeNormal      = "NORMAL"
+	BlendModeDarken      = "DARKEN"
+	BlendModeMultiply    = "MULTIPLY"
+	BlendModeLinearBurn  = "LINEAR_BURN"
+	BlendModeColorBurn   = "COLOR_BURN"
+	BlendModeLighten     = "LIGHTEN"
+	BlendModeScreen      = "SCREEN"
+	BlendModeLinearDodge = "LINEAR_DODGE"
+	BlendModeColorDodge  = "COLOR_DODGE"
+	BlendModeOverlay     = "OVERLAY"
+	BlendModeSoftLight   = "SOFT_LIGHT"
+	BlendModeHardLight   = "HARD_LIGHT"
+	BlendModeDifference  = "DIFFERENCE"
+	BlendModeExclusion   = "EXCLUSION"
+	BlendModeHue         = "HUE"
+	BlendModeSaturation  = "SATURATION"
+	BlendModeColor       = "COLOR"
+	BlendModeLuminosity  = "LUMINOSITY"
+)
+
+// PaintType constants
+const (
+	PaintTypeSolid           = "SOLID"
+	PaintTypeGradientLinear  = "GRADIENT_LINEAR"
+	PaintTypeGradientRadial  = "GRADIENT_RADIAL"
+	PaintTypeGradientAngular = "GRADIENT_ANGULAR"
+	PaintTypeGradientDiamond = "GRADIENT_DIAMOND"
+	PaintTypeImage           = "IMAGE"
+	PaintTypeEmoji           = "EMOJI"
+)
+
+// EffectType constants
+const (
+	EffectTypeInnerShadow    = "INNER_SHADOW"
+	EffectTypeDropShadow     = "DROP_SHADOW"
+	EffectTypeLayerBlur      = "LAYER_BLUR"
+	EffectTypeBackgroundBlur = "BACKGROUND_BLUR"
+)
+
 // FileResponse represents the full file content response
 type FileResponse struct {
 	Name          string                `json:"name"`
@@ -15,6 +76,41 @@ type FileResponse struct {
 	SchemaVersion int                   `json:"schemaVersion"`
 	MainFileKey   string                `json:"mainFileKey,omitempty"`
 	Branches      []*Branch             `json:"branches,omitempty"`
+}
+
+// AllNodes returns all nodes in the document tree (depth-first traversal)
+func (f *FileResponse) AllNodes() []*Node {
+	if f == nil || f.Document == nil {
+		return nil
+	}
+
+	var nodes []*Node
+	var walk func(*Node)
+	walk = func(n *Node) {
+		if n == nil {
+			return
+		}
+		nodes = append(nodes, n)
+		if n.Children != nil {
+			for _, child := range n.Children {
+				walk(child)
+			}
+		}
+	}
+	walk(f.Document)
+	return nodes
+}
+
+// FindNodesByType filters nodes by type and returns matching nodes
+func (f *FileResponse) FindNodesByType(nodeType string) []*Node {
+	allNodes := f.AllNodes()
+	var filtered []*Node
+	for _, node := range allNodes {
+		if node.Type == nodeType {
+			filtered = append(filtered, node)
+		}
+	}
+	return filtered
 }
 
 // FileMetaResponse represents file metadata only (wrapper)
@@ -267,4 +363,76 @@ type LibraryAnalyticsUsagesResponse struct {
 	Rows     []map[string]interface{} `json:"rows"`
 	NextPage bool                     `json:"next_page"`
 	Cursor   string                   `json:"cursor,omitempty"`
+}
+
+// Version represents a file version
+type Version struct {
+	ID          string `json:"id"`
+	CreatedAt   string `json:"created_at"`
+	Label       string `json:"label,omitempty"`
+	Description string `json:"description,omitempty"`
+	User        *User  `json:"user,omitempty"`
+}
+
+// VersionsResponse represents the response from file versions endpoint
+type VersionsResponse struct {
+	Versions []*Version `json:"versions"`
+}
+
+// Color represents an RGBA color
+type Color struct {
+	R float64 `json:"r"`
+	G float64 `json:"g"`
+	B float64 `json:"b"`
+	A float64 `json:"a"`
+}
+
+// ColorStop represents a color stop in a gradient
+type ColorStop struct {
+	Position float64 `json:"position"`
+	Color    *Color  `json:"color"`
+}
+
+// Paint represents a paint/fill style
+type Paint struct {
+	Type           string       `json:"type"`
+	Visible        bool         `json:"visible,omitempty"`
+	Opacity        float64      `json:"opacity,omitempty"`
+	Color          *Color       `json:"color,omitempty"`
+	GradientStops  []*ColorStop `json:"gradientStops,omitempty"`
+	ImageTransform [][]float64  `json:"imageTransform,omitempty"`
+	ScaleMode      string       `json:"scaleMode,omitempty"`
+	ImageHash      string       `json:"imageHash,omitempty"`
+}
+
+// Effect represents a visual effect (shadow, blur, etc.)
+type Effect struct {
+	Type                 string  `json:"type"`
+	Visible              bool    `json:"visible,omitempty"`
+	Radius               float64 `json:"radius,omitempty"`
+	Color                *Color  `json:"color,omitempty"`
+	Offset               *Vector `json:"offset,omitempty"`
+	Spread               float64 `json:"spread,omitempty"`
+	ShowShadowBehindNode bool    `json:"showShadowBehindNode,omitempty"`
+}
+
+// Vector represents a 2D vector
+type Vector struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
+// TypeStyle represents text style properties
+type TypeStyle struct {
+	FontFamily          string  `json:"fontFamily,omitempty"`
+	FontPostScriptName  string  `json:"fontPostScriptName,omitempty"`
+	FontSize            float64 `json:"fontSize,omitempty"`
+	FontWeight          float64 `json:"fontWeight,omitempty"`
+	LineHeightPx        float64 `json:"lineHeightPx,omitempty"`
+	LineHeightPercent   float64 `json:"lineHeightPercent,omitempty"`
+	LetterSpacing       float64 `json:"letterSpacing,omitempty"`
+	TextAlignHorizontal string  `json:"textAlignHorizontal,omitempty"`
+	TextAlignVertical   string  `json:"textAlignVertical,omitempty"`
+	TextCase            string  `json:"textCase,omitempty"`
+	TextDecoration      string  `json:"textDecoration,omitempty"`
 }

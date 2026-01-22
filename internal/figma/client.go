@@ -472,3 +472,20 @@ func (c *Client) GetLibraryAnalyticsVariableUsages(libraryFileKey string, params
 
 	return &analytics, nil
 }
+
+// GetFileVersions retrieves version history for a file
+func (c *Client) GetFileVersions(fileKey string) (*VersionsResponse, error) {
+	endpoint := "/files/" + fileKey + "/versions"
+
+	data, err := c.doRequest("GET", endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var versions VersionsResponse
+	if err := json.Unmarshal(data, &versions); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal versions response: %w", err)
+	}
+
+	return &versions, nil
+}
