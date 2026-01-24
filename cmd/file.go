@@ -20,8 +20,24 @@ var fileCmd = &cobra.Command{
 var fileGetCmd = &cobra.Command{
 	Use:   "get [file-key]",
 	Short: "Get full file content",
-	Long:  "Retrieve the complete file content including pages, nodes, components, and styles",
-	Args:  cobra.ExactArgs(1),
+	Long: `Retrieve the complete file content including pages, nodes, components, and styles.
+
+EXAMPLES
+  # Get file information
+  fig file get ABC123XYZ
+  
+  # Get file with specific version
+  fig file get ABC123XYZ --version abc123
+  
+  # Get file and show only components
+  fig file get ABC123XYZ --components
+  
+  # Get file and save as JSON
+  fig file get ABC123XYZ --json -o file.json`,
+	Example: `  fig file get ABC123XYZ
+  fig file get ABC123XYZ --components
+  fig file get ABC123XYZ --json`,
+	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {
@@ -293,8 +309,17 @@ func displayMetrics(file *figma.FileResponse) {
 var fileMetaCmd = &cobra.Command{
 	Use:   "meta [file-key]",
 	Short: "Get file metadata only",
-	Long:  "Retrieve file metadata without the full file content",
-	Args:  cobra.ExactArgs(1),
+	Long: `Retrieve file metadata without the full file content.
+This is faster than 'get' when you only need basic information about a file.
+
+EXAMPLES
+  # Get file metadata
+  fig file meta ABC123XYZ
+  
+  # Get metadata as JSON
+  fig file meta ABC123XYZ --json`,
+	Example: `  fig file meta ABC123XYZ`,
+	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {
@@ -522,30 +547,20 @@ func printNodeTree(node *figma.Node, indent int, maxDepth int) {
 	}
 }
 
-func init() {
-	fileGetCmd.Flags().IntP("depth", "d", 0, "Depth of traversal in document tree")
-	fileGetCmd.Flags().StringP("version", "v", "", "Specific version of the file")
-	fileGetCmd.Flags().StringP("geometry", "g", "", "Include geometry paths")
-	fileGetCmd.Flags().Bool("branch-data", false, "Include branch data")
-	fileGetCmd.Flags().Bool("components", false, "Show only components")
-	fileGetCmd.Flags().Bool("styles", false, "Show only styles")
-	fileGetCmd.Flags().Bool("variables", false, "Show variables information")
-	fileGetCmd.Flags().Bool("metrics", false, "Show only file metrics/statistics")
-	fileGetCmd.Flags().Bool("json", false, "Output as JSON")
-
-	fileMetaCmd.Flags().Bool("json", false, "Output as JSON")
-
-	fileNodesCmd.Flags().StringSliceP("ids", "i", []string{}, "Comma-separated list of node IDs (omit to list all nodes)")
-	fileNodesCmd.Flags().BoolP("list", "l", false, "List all nodes in the file tree")
-	fileNodesCmd.Flags().IntP("depth", "d", 0, "Depth of traversal (0 = unlimited)")
-	fileNodesCmd.Flags().StringP("geometry", "g", "", "Include geometry paths")
-	fileNodesCmd.Flags().Bool("json", false, "Output as JSON")
-
 var fileVersionsCmd = &cobra.Command{
 	Use:   "versions [file-key]",
 	Short: "Get file version history",
-	Long:  "Retrieve version history for a Figma file",
-	Args:  cobra.ExactArgs(1),
+	Long: `Retrieve version history for a Figma file.
+Shows all versions with labels, creation dates, and authors.
+
+EXAMPLES
+  # List file versions
+  fig file versions ABC123XYZ
+  
+  # Get versions as JSON
+  fig file versions ABC123XYZ --json`,
+	Example: `  fig file versions ABC123XYZ`,
+	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {
@@ -557,22 +572,21 @@ var fileVersionsCmd = &cobra.Command{
 			return handleAPIError(err, "Failed to initialize API client")
 		}
 
-		utils.ShowSpinner("Fetching file versions...")
-		versionsResp, err := client.GetFileVersions(fileKey)
-		utils.HideSpinner()
-
+		var versionsResp *figma.VersionsResponse
+		err = utils.WithSpinner("Fetching file versions", func() error {
+			var err error
+			versionsResp, err = client.GetFileVersions(fileKey)
+			return err
+		})
 		if err != nil {
 			return handleAPIError(err, "Failed to fetch file versions")
 		}
 
 		jsonOutput, _ := cmd.Flags().GetBool("json")
 		if jsonOutput {
-			jsonData, err := json.MarshalIndent(versionsResp, "", "  ")
-			if err != nil {
-				return fmt.Errorf("failed to marshal JSON: %w", err)
-			}
-			utils.Output(string(jsonData))
-			return nil
+			encoder := json.NewEncoder(utils.GetOutputWriter())
+			encoder.SetIndent("", "  ")
+			return encoder.Encode(versionsResp)
 		}
 
 		displayVersions(versionsResp)
@@ -580,19 +594,19 @@ var fileVersionsCmd = &cobra.Command{
 	},
 }
 
-func displayVersions(versionsResp *figma.VersionsResponse) {
+func displayVersions(versions *figma.VersionsResponse) {
 	utils.Header("FILE VERSIONS")
 
-	if len(versionsResp.Versions) == 0 {
+	if len(versions.Versions) == 0 {
 		utils.EmptyState("No versions found")
 		return
 	}
 
-	utils.KeyValue("Total Versions", fmt.Sprintf("%d", len(versionsResp.Versions)))
+	utils.KeyValue("Total Versions", fmt.Sprintf("%d", len(versions.Versions)))
 	utils.Section("Version History")
 
 	utils.TableHeader("ID", "Label", "Created At", "User", "Description")
-	for _, version := range versionsResp.Versions {
+	for _, version := range versions.Versions {
 		label := version.Label
 		if label == "" {
 			label = "-"
@@ -613,6 +627,25 @@ func displayVersions(versionsResp *figma.VersionsResponse) {
 		utils.TableRow(version.ID, label, createdAt, user, desc)
 	}
 }
+
+func init() {
+	fileGetCmd.Flags().IntP("depth", "d", 0, "Depth of traversal in document tree")
+	fileGetCmd.Flags().String("version", "", "Specific version of the file to retrieve")
+	fileGetCmd.Flags().StringP("geometry", "g", "", "Include geometry paths")
+	fileGetCmd.Flags().Bool("branch-data", false, "Include branch data")
+	fileGetCmd.Flags().Bool("components", false, "Show only components")
+	fileGetCmd.Flags().Bool("styles", false, "Show only styles")
+	fileGetCmd.Flags().Bool("variables", false, "Show variables information")
+	fileGetCmd.Flags().Bool("metrics", false, "Show only file metrics/statistics")
+	fileGetCmd.Flags().Bool("json", false, "Output as JSON")
+
+	fileMetaCmd.Flags().Bool("json", false, "Output as JSON")
+
+	fileNodesCmd.Flags().StringSliceP("ids", "i", []string{}, "Comma-separated list of node IDs (omit to list all nodes)")
+	fileNodesCmd.Flags().BoolP("list", "l", false, "List all nodes in the file tree")
+	fileNodesCmd.Flags().IntP("depth", "d", 0, "Depth of traversal (0 = unlimited)")
+	fileNodesCmd.Flags().StringP("geometry", "g", "", "Include geometry paths")
+	fileNodesCmd.Flags().Bool("json", false, "Output as JSON")
 
 	fileCmd.AddCommand(fileGetCmd)
 	fileCmd.AddCommand(fileMetaCmd)

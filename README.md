@@ -4,60 +4,161 @@ A CLI for interacting with Figma's REST API.
 
 ## Install
 
-### Download Binary (no dependencies required)
+### Option 1: Download Binary (Recommended - no dependencies required)
 
-Download the latest binary for your platform from [Releases](https://github.com/takashimokobe/figma-cli-go/releases).
+Download the latest binary for your platform from [GitHub Releases](https://github.com/takashimokobe/figma-cli-go/releases).
 
-**macOS:**
+**macOS (Apple Silicon):**
 
 ```bash
-# 1. Download and extract the .tar.gz for your Mac (arm64 for Apple Silicon, x86_64 for Intel)
-# 2. Open Terminal and run these commands:
+# Download the arm64 .tar.gz file
 cd ~/Downloads
+tar -xzf figma-cli-go_Darwin_arm64.tar.gz
 chmod +x fig
 sudo mv fig /usr/local/bin/
 
-# 3. Verify it works:
+# Verify installation
+fig --version
+```
+
+**macOS (Intel):**
+
+```bash
+# Download the x86_64 .tar.gz file
+cd ~/Downloads
+tar -xzf figma-cli-go_Darwin_x86_64.tar.gz
+chmod +x fig
+sudo mv fig /usr/local/bin/
+
+# Verify installation
 fig --version
 ```
 
 **Linux:**
 
 ```bash
+# Download the appropriate .tar.gz for your architecture
 cd ~/Downloads
+tar -xzf figma-cli-go_Linux_*.tar.gz
 chmod +x fig
 sudo mv fig /usr/local/bin/
+
+# Verify installation
 fig --version
 ```
 
 **Windows:**
 
-1. Download the `.zip` file for Windows
-2. Extract `fig.exe` to a folder (e.g., `C:\tools\`)
-3. Double-click `fig.exe` to run, or open Command Prompt in that folder and type `fig`
+1. Download the `figma-cli-go_Windows_x86_64.zip` file
+2. Extract `fig.exe` to a folder (e.g., `C:\tools\fig\`)
+3. Add the folder to your PATH:
+   - Search "Environment Variables" in Start menu
+   - Click "Path" under User variables → Edit
+   - Add the folder containing `fig.exe` (e.g., `C:\tools\fig`)
+   - Click OK to save
+4. Open a new Command Prompt or PowerShell window
+5. Verify: `fig --version`
 
-> **Tip:** To run `fig` from anywhere on Windows, search "Environment Variables" in Start, click "Path" under User variables, click Edit, and add the folder containing `fig.exe`.
-
-### With Go (requires Go installed)
+### Option 2: Install with Go (requires Go 1.21+)
 
 ```bash
 go install github.com/takashimokobe/figma-cli-go@latest
 ```
 
-### From Source (requires Go and Make)
+This installs to `$GOPATH/bin` or `$HOME/go/bin` (make sure it's in your PATH).
+
+### Option 3: Build from Source (requires Go and Make)
 
 ```bash
 git clone https://github.com/takashimokobe/figma-cli-go.git
 cd figma-cli-go
-make build && make install
+make build
+sudo make install  # Installs to /usr/local/bin
 ```
 
-## Setup
+### Shell Completion (Optional but Recommended)
 
-Get a [Figma API token](https://www.figma.com/settings) and authenticate:
+Enable tab completion for easier command discovery:
+
+**Bash:**
+
+```bash
+# For current session
+source <(fig completion bash)
+
+# For all future sessions
+fig completion bash > /etc/bash_completion.d/fig
+# Or for user-only:
+mkdir -p ~/.bash_completion.d
+fig completion bash > ~/.bash_completion.d/fig
+echo "source ~/.bash_completion.d/fig" >> ~/.bashrc
+```
+
+**Zsh:**
+
+```bash
+# For current session
+source <(fig completion zsh)
+
+# For all future sessions
+fig completion zsh > "${fpath[1]}/_fig"
+# Or manually:
+mkdir -p ~/.zsh/completions
+fig completion zsh > ~/.zsh/completions/_fig
+echo "fpath=(~/.zsh/completions $fpath)" >> ~/.zshrc
+echo "autoload -U compinit && compinit" >> ~/.zshrc
+```
+
+**Fish:**
+
+```bash
+# For current session
+fig completion fish | source
+
+# For all future sessions
+mkdir -p ~/.config/fish/completions
+fig completion fish > ~/.config/fish/completions/fig.fish
+```
+
+## Quick Start
+
+### 1. Get Your Figma API Token
+
+1. Go to [Figma Settings](https://www.figma.com/settings)
+2. Scroll to "Personal access tokens"
+3. Click "Create new token"
+4. Give it a name (e.g., "CLI Tool")
+5. Copy the token (starts with `figd_`)
+
+### 2. Authenticate
 
 ```bash
 fig auth set --token figd_your_token_here
+```
+
+### 3. Verify Setup
+
+```bash
+# Check authentication status
+fig auth status
+
+# Get your user info
+fig me
+
+# Test with a file (replace with your file key)
+fig file get YOUR_FILE_KEY
+```
+
+### 4. (Optional) Create Aliases
+
+Make file access easier by creating aliases:
+
+```bash
+# Create an alias for a file
+fig alias set mydesign https://www.figma.com/design/YOUR_FILE_KEY/Design-Name
+
+# Use the alias (prefix with @)
+fig file get @mydesign
 ```
 
 ## Usage

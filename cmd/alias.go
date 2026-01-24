@@ -14,7 +14,23 @@ import (
 var aliasCmd = &cobra.Command{
 	Use:   "alias",
 	Short: "Manage file aliases",
-	Long:  "Create, list, and delete aliases for Figma file keys",
+	Long: `Create, list, and delete aliases for Figma file keys.
+Aliases let you use short names instead of long file keys or URLs.
+
+EXAMPLES
+  # Create an alias
+  fig alias set mydesign ABC123XYZ
+  
+  # Use an alias (prefix with @)
+  fig file get @mydesign
+  
+  # List all aliases
+  fig alias list
+  
+  # Delete an alias
+  fig alias del mydesign`,
+	Example: `  fig alias set mydesign ABC123XYZ
+  fig alias list`,
 }
 
 var aliasSetCmd = &cobra.Command{

@@ -19,8 +19,28 @@ import (
 var imageCmd = &cobra.Command{
 	Use:   "image [file-key]",
 	Short: "Export images from nodes",
-	Long:  "Export images from specific nodes in a Figma file",
-	Args:  cobra.ExactArgs(1),
+	Long: `Export images from specific nodes or components in a Figma file.
+You can export individual nodes by ID, or export all components at once.
+
+EXAMPLES
+  # Export specific nodes
+  fig image ABC123XYZ --ids "1:23,4:56"
+  
+  # Export all components
+  fig image ABC123XYZ --components
+  
+  # Export components and download to directory
+  fig image ABC123XYZ --components --dir ./icons
+  
+  # Export as PNG with 2x scale
+  fig image ABC123XYZ --ids "1:23" --format png --scale 2
+  
+  # Export with limit
+  fig image ABC123XYZ --components --limit 10`,
+	Example: `  fig image ABC123XYZ --components
+  fig image ABC123XYZ --ids "1:23,4:56" --format png
+  fig image ABC123XYZ --components --dir ./icons`,
+	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {

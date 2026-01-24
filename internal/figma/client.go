@@ -68,6 +68,15 @@ func (c *Client) doRequest(method, endpoint string, body interface{}) ([]byte, e
 		return nil, fmt.Errorf("failed to read response: %w", err)
 	}
 
+	// Handle rate limiting (429 Too Many Requests)
+	if resp.StatusCode == 429 {
+		retryAfter := resp.Header.Get("Retry-After")
+		if retryAfter != "" {
+			return nil, fmt.Errorf("rate limited: retry after %s seconds", retryAfter)
+		}
+		return nil, fmt.Errorf("rate limited: too many requests")
+	}
+
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		var errResp ErrorResponse
 		if err := json.Unmarshal(respBody, &errResp); err == nil && errResp.Err != "" {

@@ -18,9 +18,30 @@ var (
 
 var rootCmd = &cobra.Command{
 	Use:   "fig",
-	Short: "fig is a cli tool for interacting with Figma's rest api",
-	Long: `fig is a cli tool for interacting with Figma's rest api.
-	It allows you to get information about your Figma projects and files.`,
+	Short: "A CLI tool for interacting with Figma's REST API",
+	Long: `fig is a command-line tool for interacting with Figma's REST API.
+It allows you to get information about your Figma projects, files, variables, and more.
+
+EXAMPLES
+  # Get file information
+  fig file get ABC123XYZ
+  
+  # Export images from components
+  fig image ABC123XYZ --components --dir ./icons
+  
+  # List local variables
+  fig variables local ABC123XYZ
+  
+  # Create an alias for easier access
+  fig alias set mydesign ABC123XYZ
+  fig file get @mydesign
+
+LEARN MORE
+  Documentation: https://github.com/takashimokobe/figma-cli-go
+  Use 'fig <command> --help' for more information about a command.`,
+	Example: `  fig file get ABC123XYZ
+  fig image ABC123XYZ --components
+  fig variables local ABC123XYZ`,
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
 		// Initialize color and spinner settings
 		colorEnabled := !noColor && utils.CheckColorSupport()
@@ -44,9 +65,15 @@ var rootCmd = &cobra.Command{
 		utils.CloseOutputFile()
 	},
 	Run: func(cmd *cobra.Command, args []string) {
+		// Check for --version flag
+		if versionFlag, _ := cmd.Flags().GetBool("version"); versionFlag {
+			cmd.Println(getVersion())
+			return
+		}
 		// Show help if no arguments provided
 		cmd.Help()
 	},
+	Version: getVersion(),
 }
 
 func Execute() {
@@ -56,8 +83,28 @@ func Execute() {
 	}
 }
 
+var rootVersion = "dev"
+
+// SetRootVersion sets the version for the root command (called from version.go)
+func SetRootVersion(v string) {
+	rootVersion = v
+}
+
+func getVersion() string {
+	return rootVersion
+}
+
 func init() {
 	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "Disable color output")
 	rootCmd.PersistentFlags().BoolVar(&noSpinner, "no-spinner", false, "Disable loading animations")
 	rootCmd.PersistentFlags().StringVarP(&outputFile, "output", "o", "", "Save output to a file")
+
+	// Add --version flag
+	rootCmd.Flags().BoolP("version", "V", false, "Print version information")
+	rootCmd.SetVersionTemplate("{{.Version}}\n")
+
+	// Enable completion
+	rootCmd.CompletionOptions.DisableDefaultCmd = false
+	rootCmd.CompletionOptions.DisableNoDescFlag = false
+	rootCmd.CompletionOptions.DisableDescriptions = false
 }
