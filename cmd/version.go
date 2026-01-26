@@ -36,4 +36,5 @@ func SetVersion(v, date, commit string) {
 	version = v
 	buildDate = date
 	gitCommit = commit
+	SetRootVersion(v)
 }

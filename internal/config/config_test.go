@@ -7,7 +7,6 @@ import (
 )
 
 func TestConfigSaveAndLoad(t *testing.T) {
-	// Create a temporary directory for testing
 	tmpDir := t.TempDir()
 	originalHome := os.Getenv("HOME")
 

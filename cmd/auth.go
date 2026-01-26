@@ -23,7 +23,10 @@ var authSetCmd = &cobra.Command{
 	Short: "Set your Figma API key",
 	Long:  "Set your Figma API key. You can provide it via --token flag or it will prompt you.",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		token, _ := cmd.Flags().GetString("token")
+		token, err := cmd.Flags().GetString("token")
+		if err != nil {
+			return fmt.Errorf("failed to get token flag: %w", err)
+		}
 
 		if token == "" {
 			reader := bufio.NewReader(os.Stdin)
@@ -56,7 +59,10 @@ var authSetCmd = &cobra.Command{
 var authStatusCmd = &cobra.Command{
 	Use:   "status",
 	Short: "Check authentication status",
-	Long:  "Check if an API key is currently saved",
+	Long: `Check if an API key is currently saved.
+By default, the API key is masked for security. Use --show-key to display it in full.`,
+	Example: `  fig auth status
+  fig auth status --show-key`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if !config.Exists() {
 			utils.Warning("No API key found. Run 'fig auth set' to set your API key.")
@@ -68,10 +74,21 @@ var authStatusCmd = &cobra.Command{
 			return fmt.Errorf("failed to load config: %w", err)
 		}
 
+		showKey, err := cmd.Flags().GetBool("show-key")
+		if err != nil {
+			return fmt.Errorf("failed to get show-key flag: %w", err)
+		}
+
 		utils.Header("AUTHENTICATION STATUS")
-		// Mask the API key for security
-		maskedKey := maskAPIKey(cfg.APIKey)
-		utils.KeyValue("API Key", maskedKey)
+		if showKey {
+			utils.KeyValue("API Key", cfg.APIKey)
+			utils.Warning("⚠ API key displayed in full - keep this secure!")
+		} else {
+			// Mask the API key for security
+			maskedKey := maskAPIKey(cfg.APIKey)
+			utils.KeyValue("API Key", maskedKey)
+			utils.Info("Use --show-key flag to display full API key")
+		}
 		utils.Success("Authenticated")
 		fmt.Fprintln(utils.GetOutputWriter())
 		return nil
@@ -101,6 +118,7 @@ func maskAPIKey(key string) string {
 
 func init() {
 	authSetCmd.Flags().StringP("token", "t", "", "Figma API key")
+	authStatusCmd.Flags().Bool("show-key", false, "Display the full API key (use with caution)")
 	authCmd.AddCommand(authSetCmd)
 	authCmd.AddCommand(authStatusCmd)
 	authCmd.AddCommand(authLogoutCmd)

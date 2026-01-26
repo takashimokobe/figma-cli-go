@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -15,14 +14,36 @@ import (
 var variablesCmd = &cobra.Command{
 	Use:   "variables",
 	Short: "Manage variables in Figma files",
-	Long:  "Get local or published variables from Figma files (Enterprise feature)",
+	Long: `Get local or published variables from Figma files.
+Variables are a Figma Enterprise feature that allows you to create reusable design tokens.
+
+EXAMPLES
+  # Get local variables
+  fig variables local ABC123XYZ
+  
+  # Get published variables
+  fig variables published ABC123XYZ
+  
+  # Export variables as JSON
+  fig variables local ABC123XYZ --json -o tokens.json`,
+	Example: `  fig variables local ABC123XYZ
+  fig variables published ABC123XYZ`,
 }
 
 var variablesLocalCmd = &cobra.Command{
 	Use:   "local [file-key]",
 	Short: "Get local variables from a file",
-	Long:  "Retrieve local variables and variable collections from a Figma file",
-	Args:  cobra.ExactArgs(1),
+	Long: `Retrieve local variables and variable collections from a Figma file.
+Local variables are those defined in the current file.
+
+EXAMPLES
+  # Get local variables
+  fig variables local ABC123XYZ
+  
+  # Export as JSON
+  fig variables local ABC123XYZ --json`,
+	Example: `  fig variables local ABC123XYZ`,
+	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {
@@ -44,11 +65,12 @@ var variablesLocalCmd = &cobra.Command{
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch local variables from file: %s\n\nNote: Variables require Enterprise plan and file_variables:read scope", fileKey))
 		}
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(vars)
+			return outputJSON(vars)
 		}
 
 		utils.Header("LOCAL VARIABLES")
@@ -128,8 +150,17 @@ var variablesLocalCmd = &cobra.Command{
 var variablesPublishedCmd = &cobra.Command{
 	Use:   "published [file-key]",
 	Short: "Get published variables from a file",
-	Long:  "Retrieve published variables and variable collections from a Figma file",
-	Args:  cobra.ExactArgs(1),
+	Long: `Retrieve published variables and variable collections from a Figma file.
+Published variables are those shared from a library file.
+
+EXAMPLES
+  # Get published variables
+  fig variables published ABC123XYZ
+  
+  # Export as JSON
+  fig variables published ABC123XYZ --json`,
+	Example: `  fig variables published ABC123XYZ`,
+	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {
@@ -157,11 +188,12 @@ var variablesPublishedCmd = &cobra.Command{
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch published variables from file: %s\n\nNote: Variables require Enterprise plan and file_variables:read scope", fileKey))
 		}
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(vars)
+			return outputJSON(vars)
 		}
 
 		utils.Header("PUBLISHED VARIABLES")
@@ -356,20 +388,18 @@ func toFloat(v interface{}) float64 {
 // cleanVariableName cleans up variable names like "Neutral/NeutralA200" to "neutral/A200"
 func cleanVariableName(name string) string {
 	// Check if name contains a slash
-	if !strings.Contains(name, "/") {
+	slashIdx := strings.IndexByte(name, '/')
+	if slashIdx == -1 {
 		return strings.ToLower(name)
 	}
 
-	parts := strings.SplitN(name, "/", 2)
-	if len(parts) != 2 {
-		return strings.ToLower(name)
-	}
-
-	folder := parts[0]
-	filename := parts[1]
+	folder := name[:slashIdx]
+	filename := name[slashIdx+1:]
 
 	// If filename starts with folder name (case-insensitive), remove that prefix
-	if strings.HasPrefix(strings.ToLower(filename), strings.ToLower(folder)) {
+	folderLower := strings.ToLower(folder)
+	filenameLower := strings.ToLower(filename)
+	if strings.HasPrefix(filenameLower, folderLower) {
 		filename = filename[len(folder):]
 	}
 
