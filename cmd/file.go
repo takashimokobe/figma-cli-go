@@ -1,9 +1,9 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/takashimokobe/figma-cli-go/internal/figma"
 	"github.com/takashimokobe/figma-cli-go/internal/utils"
@@ -50,16 +50,21 @@ EXAMPLES
 		}
 
 		params := make(map[string]string)
-		if depth, _ := cmd.Flags().GetInt("depth"); depth > 0 {
+		if depth, err := cmd.Flags().GetInt("depth"); err == nil && depth > 0 {
+			if depth > 100 {
+				return fmt.Errorf("depth must be between 1 and 100, got %d", depth)
+			}
 			params["depth"] = strconv.Itoa(depth)
+		} else if err != nil {
+			return fmt.Errorf("failed to get depth flag: %w", err)
 		}
-		if version, _ := cmd.Flags().GetString("version"); version != "" {
+		if version, err := cmd.Flags().GetString("version"); err == nil && version != "" {
 			params["version"] = version
 		}
-		if geometry, _ := cmd.Flags().GetString("geometry"); geometry != "" {
+		if geometry, err := cmd.Flags().GetString("geometry"); err == nil && geometry != "" {
 			params["geometry"] = geometry
 		}
-		if branchData, _ := cmd.Flags().GetBool("branch-data"); branchData {
+		if branchData, err := cmd.Flags().GetBool("branch-data"); err == nil && branchData {
 			params["branch_data"] = "true"
 		}
 
@@ -74,18 +79,31 @@ EXAMPLES
 		}
 
 		// Check which filters are enabled
-		showComponents, _ := cmd.Flags().GetBool("components")
-		showStyles, _ := cmd.Flags().GetBool("styles")
-		showVariables, _ := cmd.Flags().GetBool("variables")
-		showMetrics, _ := cmd.Flags().GetBool("metrics")
+		showComponents, err := cmd.Flags().GetBool("components")
+		if err != nil {
+			return fmt.Errorf("failed to get components flag: %w", err)
+		}
+		showStyles, err := cmd.Flags().GetBool("styles")
+		if err != nil {
+			return fmt.Errorf("failed to get styles flag: %w", err)
+		}
+		showVariables, err := cmd.Flags().GetBool("variables")
+		if err != nil {
+			return fmt.Errorf("failed to get variables flag: %w", err)
+		}
+		showMetrics, err := cmd.Flags().GetBool("metrics")
+		if err != nil {
+			return fmt.Errorf("failed to get metrics flag: %w", err)
+		}
 
 		// If any filter is set, only show those sections
 		hasFilter := showComponents || showStyles || showVariables || showMetrics
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
 
 			// If filters are set, output only the filtered data in a more useful format
 			if hasFilter {
@@ -160,9 +178,9 @@ EXAMPLES
 					filteredOutput["stats"] = stats
 				}
 
-				return encoder.Encode(filteredOutput)
+				return outputJSON(filteredOutput)
 			}
-			return encoder.Encode(file)
+			return outputJSON(file)
 		}
 
 		// Show filtered output
@@ -273,7 +291,8 @@ func displayStyles(file *figma.FileResponse) {
 	}
 }
 
-// displayVariables shows variable information (note: variables require separate API call)
+// displayVariables shows variable information.
+// Variables require a separate API call and are not included in the file response.
 func displayVariables(fileKey string) {
 	utils.Header("VARIABLES")
 
@@ -341,11 +360,12 @@ EXAMPLES
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch file metadata: %s", fileKey))
 		}
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(meta.File)
+			return outputJSON(meta.File)
 		}
 
 		file := meta.File
@@ -395,9 +415,18 @@ var fileNodesCmd = &cobra.Command{
 			return handleAPIError(err, "Failed to initialize API client")
 		}
 
-		ids, _ := cmd.Flags().GetStringSlice("ids")
-		listMode, _ := cmd.Flags().GetBool("list")
-		maxDepth, _ := cmd.Flags().GetInt("depth")
+		ids, err := cmd.Flags().GetStringSlice("ids")
+		if err != nil {
+			return fmt.Errorf("failed to get ids flag: %w", err)
+		}
+		listMode, err := cmd.Flags().GetBool("list")
+		if err != nil {
+			return fmt.Errorf("failed to get list flag: %w", err)
+		}
+		maxDepth, err := cmd.Flags().GetInt("depth")
+		if err != nil {
+			return fmt.Errorf("failed to get depth flag: %w", err)
+		}
 
 		// If no IDs provided, list nodes from the file
 		if len(ids) == 0 || listMode {
@@ -406,6 +435,9 @@ var fileNodesCmd = &cobra.Command{
 				var err error
 				params := map[string]string{}
 				if maxDepth > 0 {
+					if maxDepth > 100 {
+						return fmt.Errorf("depth must be between 1 and 100, got %d", maxDepth)
+					}
 					params["depth"] = strconv.Itoa(maxDepth)
 				}
 				file, err = client.GetFile(fileKey, params)
@@ -415,13 +447,14 @@ var fileNodesCmd = &cobra.Command{
 				return handleAPIError(err, fmt.Sprintf("Failed to fetch file: %s", fileKey))
 			}
 
-			jsonOutput, _ := cmd.Flags().GetBool("json")
+			jsonOutput, err := getJSONFlag(cmd)
+			if err != nil {
+				return err
+			}
 			if jsonOutput {
 				// Output a simplified node tree as JSON
 				nodeTree := buildNodeTree(file.Document, maxDepth, 0)
-				encoder := json.NewEncoder(utils.GetOutputWriter())
-				encoder.SetIndent("", "  ")
-				return encoder.Encode(nodeTree)
+				return outputJSON(nodeTree)
 			}
 
 			utils.Header("NODES")
@@ -439,9 +472,12 @@ var fileNodesCmd = &cobra.Command{
 		// Fetch specific nodes by ID
 		params := make(map[string]string)
 		if maxDepth > 0 {
+			if maxDepth > 100 {
+				return fmt.Errorf("depth must be between 1 and 100, got %d", maxDepth)
+			}
 			params["depth"] = strconv.Itoa(maxDepth)
 		}
-		if geometry, _ := cmd.Flags().GetString("geometry"); geometry != "" {
+		if geometry, err := cmd.Flags().GetString("geometry"); err == nil && geometry != "" {
 			params["geometry"] = geometry
 		}
 
@@ -455,11 +491,12 @@ var fileNodesCmd = &cobra.Command{
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch nodes from file: %s", fileKey))
 		}
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(nodes)
+			return outputJSON(nodes)
 		}
 
 		utils.Header("NODES")
@@ -509,10 +546,11 @@ func buildNodeTree(node *figma.Node, maxDepth, currentDepth int) NodeInfo {
 
 // printNodeTree prints the node tree with indentation
 func printNodeTree(node *figma.Node, indent int, maxDepth int) {
-	prefix := ""
+	var prefixBuilder strings.Builder
 	for i := 0; i < indent; i++ {
-		prefix += "  "
+		prefixBuilder.WriteString("  ")
 	}
+	prefix := prefixBuilder.String()
 
 	// Color the type based on node type
 	typeStr := node.Type
@@ -582,11 +620,12 @@ EXAMPLES
 			return handleAPIError(err, "Failed to fetch file versions")
 		}
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(versionsResp)
+			return outputJSON(versionsResp)
 		}
 
 		displayVersions(versionsResp)

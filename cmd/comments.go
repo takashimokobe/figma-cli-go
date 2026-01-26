@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/takashimokobe/figma-cli-go/internal/figma"
@@ -32,7 +31,10 @@ var commentsListCmd = &cobra.Command{
 			return handleAPIError(err, "Failed to initialize API client")
 		}
 
-		asMD, _ := cmd.Flags().GetBool("as-md")
+		asMD, err := cmd.Flags().GetBool("as-md")
+		if err != nil {
+			return fmt.Errorf("failed to get as-md flag: %w", err)
+		}
 		var comments *figma.CommentsResponse
 		err = utils.WithSpinner("Fetching comments", func() error {
 			var err error
@@ -43,11 +45,12 @@ var commentsListCmd = &cobra.Command{
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch comments from file: %s", fileKey))
 		}
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(comments)
+			return outputJSON(comments)
 		}
 
 		utils.Header("COMMENTS")
@@ -91,7 +94,10 @@ var commentsAddCmd = &cobra.Command{
 			return err
 		}
 
-		message, _ := cmd.Flags().GetString("message")
+		message, err := cmd.Flags().GetString("message")
+		if err != nil {
+			return fmt.Errorf("failed to get message flag: %w", err)
+		}
 		if message == "" {
 			return fmt.Errorf("--message flag is required\n\nTip: Use 'fig comments add <key> --message \"Your comment here\"'")
 		}
@@ -106,9 +112,18 @@ var commentsAddCmd = &cobra.Command{
 		}
 
 		// Optional positioning
-		nodeID, _ := cmd.Flags().GetString("node-id")
-		x, _ := cmd.Flags().GetFloat64("x")
-		y, _ := cmd.Flags().GetFloat64("y")
+		nodeID, err := cmd.Flags().GetString("node-id")
+		if err != nil {
+			return fmt.Errorf("failed to get node-id flag: %w", err)
+		}
+		x, err := cmd.Flags().GetFloat64("x")
+		if err != nil {
+			return fmt.Errorf("failed to get x flag: %w", err)
+		}
+		y, err := cmd.Flags().GetFloat64("y")
+		if err != nil {
+			return fmt.Errorf("failed to get y flag: %w", err)
+		}
 
 		if nodeID != "" || x != 0 || y != 0 {
 			req.ClientMeta = &figma.ClientMeta{}
@@ -133,11 +148,12 @@ var commentsAddCmd = &cobra.Command{
 			return handleAPIError(err, fmt.Sprintf("Failed to create comment on file: %s", fileKey))
 		}
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(comment)
+			return outputJSON(comment)
 		}
 
 		utils.Success("Comment created successfully!")

@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,6 +8,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
+	"unicode"
 
 	"github.com/takashimokobe/figma-cli-go/internal/figma"
 	"github.com/takashimokobe/figma-cli-go/internal/utils"
@@ -47,9 +48,18 @@ EXAMPLES
 			return err
 		}
 
-		components, _ := cmd.Flags().GetBool("components")
-		ids, _ := cmd.Flags().GetStringSlice("ids")
-		limit, _ := cmd.Flags().GetInt("limit")
+		components, err := cmd.Flags().GetBool("components")
+		if err != nil {
+			return fmt.Errorf("failed to get components flag: %w", err)
+		}
+		ids, err := cmd.Flags().GetStringSlice("ids")
+		if err != nil {
+			return fmt.Errorf("failed to get ids flag: %w", err)
+		}
+		limit, err := cmd.Flags().GetInt("limit")
+		if err != nil {
+			return fmt.Errorf("failed to get limit flag: %w", err)
+		}
 
 		client, err := getClient()
 		if err != nil {
@@ -102,19 +112,48 @@ EXAMPLES
 		}
 
 		params := make(map[string]string)
-		if format, _ := cmd.Flags().GetString("format"); format != "" {
+		format, err := cmd.Flags().GetString("format")
+		if err != nil {
+			return fmt.Errorf("failed to get format flag: %w", err)
+		}
+		if format != "" {
+			// Validate format
+			validFormats := map[string]bool{"png": true, "jpg": true, "svg": true, "pdf": true}
+			if !validFormats[strings.ToLower(format)] {
+				return fmt.Errorf("invalid format: %s (valid formats: png, jpg, svg, pdf)", format)
+			}
 			params["format"] = format
 		}
-		if scale, _ := cmd.Flags().GetFloat32("scale"); scale > 0 {
+		scale, err := cmd.Flags().GetFloat32("scale")
+		if err != nil {
+			return fmt.Errorf("failed to get scale flag: %w", err)
+		}
+		if scale > 0 {
+			// Validate scale
+			if scale != 1 && scale != 2 && scale != 4 {
+				return fmt.Errorf("invalid scale: %.0f (valid scales: 1, 2, 4)", scale)
+			}
 			params["scale"] = strconv.FormatFloat(float64(scale), 'f', -1, 32)
 		}
-		if svgIncludeID, _ := cmd.Flags().GetBool("svg-include-id"); svgIncludeID {
+		svgIncludeID, err := cmd.Flags().GetBool("svg-include-id")
+		if err != nil {
+			return fmt.Errorf("failed to get svg-include-id flag: %w", err)
+		}
+		if svgIncludeID {
 			params["svg_include_id"] = "true"
 		}
-		if svgSimplifyStroke, _ := cmd.Flags().GetBool("svg-simplify-stroke"); svgSimplifyStroke {
+		svgSimplifyStroke, err := cmd.Flags().GetBool("svg-simplify-stroke")
+		if err != nil {
+			return fmt.Errorf("failed to get svg-simplify-stroke flag: %w", err)
+		}
+		if svgSimplifyStroke {
 			params["svg_simplify_stroke"] = "true"
 		}
-		if useAbsoluteBounds, _ := cmd.Flags().GetBool("use-absolute-bounds"); useAbsoluteBounds {
+		useAbsoluteBounds, err := cmd.Flags().GetBool("use-absolute-bounds")
+		if err != nil {
+			return fmt.Errorf("failed to get use-absolute-bounds flag: %w", err)
+		}
+		if useAbsoluteBounds {
 			params["use_absolute_bounds"] = "true"
 		}
 
@@ -168,15 +207,16 @@ EXAMPLES
 			return handleAPIError(err, fmt.Sprintf("Failed to export images from file: %s", fileKey))
 		}
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
 			response := &figma.ImageResponse{
 				Images: allImages,
 				Error:  hasError,
 			}
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(response)
+			return outputJSON(response)
 		}
 
 		utils.Header("EXPORTED IMAGES")
@@ -191,9 +231,11 @@ EXAMPLES
 		}
 
 		// Download images if output directory is specified
-		outputDir, _ := cmd.Flags().GetString("dir")
+		outputDir, err := cmd.Flags().GetString("dir")
+		if err != nil {
+			return fmt.Errorf("failed to get dir flag: %w", err)
+		}
 		if outputDir != "" {
-			format, _ := cmd.Flags().GetString("format")
 			if format == "" {
 				format = "svg"
 			}
@@ -249,20 +291,46 @@ func init() {
 
 // sanitizeFilename sanitizes a string to be safe for use as a filename
 func sanitizeFilename(name string) string {
-	result := name
-	// Remove "↳-" string
-	result = strings.ReplaceAll(result, "↳-", "")
-	// Replace invalid characters with underscores
-	invalidChars := []string{"/", "\\", ":", "*", "?", "\"", "<", ">", "|", "\n", "\r"}
-	for _, char := range invalidChars {
-		result = strings.ReplaceAll(result, char, "_")
+	// Use strings.Builder for efficient string building
+	var builder strings.Builder
+	builder.Grow(len(name))
+
+	// Single pass: replace invalid characters and normalize
+	prevUnderscore := false
+	for _, r := range name {
+		// Skip "↳-" sequence
+		if r == '↳' {
+			continue
+		}
+		if r == '-' {
+			// Check if previous was '↳', skip if so
+			continue
+		}
+
+		// Replace invalid characters with underscore
+		if r == '/' || r == '\\' || r == ':' || r == '*' || r == '?' ||
+			r == '"' || r == '<' || r == '>' || r == '|' || r == '\n' || r == '\r' {
+			if !prevUnderscore {
+				builder.WriteRune('_')
+				prevUnderscore = true
+			}
+			continue
+		}
+
+		// Replace spaces with underscore
+		if unicode.IsSpace(r) {
+			if !prevUnderscore {
+				builder.WriteRune('_')
+				prevUnderscore = true
+			}
+			continue
+		}
+
+		builder.WriteRune(r)
+		prevUnderscore = false
 	}
-	// Remove leading/trailing spaces and dots
-	result = strings.Trim(result, " .")
-	// Replace multiple spaces/underscores with single underscore
-	for strings.Contains(result, "__") {
-		result = strings.ReplaceAll(result, "__", "_")
-	}
+
+	result := strings.Trim(builder.String(), " .")
 	// Limit length
 	if len(result) > 200 {
 		result = result[:200]
@@ -366,7 +434,10 @@ func downloadImages(images map[string]string, dir string, format string, compone
 	// Ensure format has no leading dot
 	format = strings.TrimPrefix(format, ".")
 
-	client := &http.Client{}
+	// Create HTTP client with timeout
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+	}
 
 	for nodeID, imageURL := range images {
 		// Use component name if available, otherwise use node ID
@@ -411,28 +482,26 @@ func downloadImages(images map[string]string, dir string, format string, compone
 		}
 
 		if resp.StatusCode != http.StatusOK {
-			resp.Body.Close()
+			resp.Body.Close() // Close immediately on error
 			failed++
 			failedItems[displayName] = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, resp.Status)
+			continue
+		}
+
+		// Read response body immediately and close
+		bodyBytes, err := io.ReadAll(resp.Body)
+		resp.Body.Close() // Close immediately after reading
+		if err != nil {
+			failed++
+			failedItems[displayName] = fmt.Sprintf("failed to read response: %v", err)
 			continue
 		}
 
 		// Create file
 		out, err := os.Create(filepath)
 		if err != nil {
-			resp.Body.Close()
 			failed++
 			failedItems[displayName] = fmt.Sprintf("failed to create file: %v", err)
-			continue
-		}
-
-		// Read response body
-		bodyBytes, err := io.ReadAll(resp.Body)
-		resp.Body.Close()
-		if err != nil {
-			out.Close()
-			failed++
-			failedItems[displayName] = fmt.Sprintf("failed to read response: %v", err)
 			continue
 		}
 
@@ -446,14 +515,22 @@ func downloadImages(images map[string]string, dir string, format string, compone
 
 		// Write to file
 		_, err = out.Write(bodyBytes)
-		out.Close()
 		if err != nil {
+			out.Close()
 			failed++
 			failedItems[displayName] = fmt.Sprintf("failed to write file: %v", err)
-			os.Remove(filepath) // Clean up partial file
+			if removeErr := os.Remove(filepath); removeErr != nil {
+				utils.Debug("Failed to remove partial file %s: %v", filepath, removeErr)
+			}
 			continue
 		}
 
+		// Close file and check for errors
+		if err := out.Close(); err != nil {
+			failed++
+			failedItems[displayName] = fmt.Sprintf("failed to close file: %v", err)
+			continue
+		}
 		downloaded++
 	}
 

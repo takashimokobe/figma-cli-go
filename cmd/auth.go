@@ -23,7 +23,10 @@ var authSetCmd = &cobra.Command{
 	Short: "Set your Figma API key",
 	Long:  "Set your Figma API key. You can provide it via --token flag or it will prompt you.",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		token, _ := cmd.Flags().GetString("token")
+		token, err := cmd.Flags().GetString("token")
+		if err != nil {
+			return fmt.Errorf("failed to get token flag: %w", err)
+		}
 
 		if token == "" {
 			reader := bufio.NewReader(os.Stdin)
@@ -71,7 +74,10 @@ By default, the API key is masked for security. Use --show-key to display it in 
 			return fmt.Errorf("failed to load config: %w", err)
 		}
 
-		showKey, _ := cmd.Flags().GetBool("show-key")
+		showKey, err := cmd.Flags().GetBool("show-key")
+		if err != nil {
+			return fmt.Errorf("failed to get show-key flag: %w", err)
+		}
 
 		utils.Header("AUTHENTICATION STATUS")
 		if showKey {

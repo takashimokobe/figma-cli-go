@@ -1,8 +1,8 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/takashimokobe/figma-cli-go/internal/config"
@@ -42,8 +42,13 @@ var aliasSetCmd = &cobra.Command{
   fig file get @mydesign`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		name := args[0]
-		fileKeyOrURL := args[1]
+		name := strings.TrimSpace(args[0])
+		fileKeyOrURL := strings.TrimSpace(args[1])
+
+		// Validate alias name is not empty
+		if name == "" {
+			return fmt.Errorf("alias name cannot be empty\n\nUsage: fig alias set <name> <file-key-or-url>")
+		}
 
 		// Detect if arguments are swapped (URL as name, short string as value)
 		if (strings.HasPrefix(name, "http://") || strings.HasPrefix(name, "https://")) &&
@@ -51,11 +56,17 @@ var aliasSetCmd = &cobra.Command{
 			// Arguments appear to be swapped - auto-correct
 			utils.Warning("Arguments appear swapped. Correcting: alias name should come first.")
 			name, fileKeyOrURL = fileKeyOrURL, name
+			name = strings.TrimSpace(name)
 		}
 
 		// Validate alias name (should be simple, no URLs)
 		if strings.HasPrefix(name, "http://") || strings.HasPrefix(name, "https://") {
 			return fmt.Errorf("alias name cannot be a URL\n\nUsage: fig alias set <name> <file-key-or-url>")
+		}
+
+		// Validate alias name doesn't start with @ (reserved for usage)
+		if strings.HasPrefix(name, "@") {
+			return fmt.Errorf("alias name cannot start with '@' (reserved for usage)\n\nUsage: fig alias set <name> <file-key-or-url>")
 		}
 
 		// Extract file key if a URL was provided
@@ -83,12 +94,13 @@ var aliasGetCmd = &cobra.Command{
 			return fmt.Errorf("alias '%s' not found", name)
 		}
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
 			result := map[string]string{"name": name, "file_key": fileKey}
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(result)
+			return outputJSON(result)
 		}
 
 		utils.KeyValue("Alias", name)
@@ -107,11 +119,12 @@ var aliasListCmd = &cobra.Command{
 			return fmt.Errorf("failed to list aliases: %w", err)
 		}
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(aliases)
+			return outputJSON(aliases)
 		}
 
 		if len(aliases) == 0 {
@@ -120,10 +133,17 @@ var aliasListCmd = &cobra.Command{
 			return nil
 		}
 
+		// Sort aliases by name for deterministic output
+		sortedNames := make([]string, 0, len(aliases))
+		for name := range aliases {
+			sortedNames = append(sortedNames, name)
+		}
+		sort.Strings(sortedNames)
+
 		utils.Header("ALIASES")
 		utils.TableHeader("Name", "File Key")
-		for name, fileKey := range aliases {
-			utils.TableRow(name, fileKey)
+		for _, name := range sortedNames {
+			utils.TableRow(name, aliases[name])
 		}
 		fmt.Fprintln(utils.GetOutputWriter())
 		return nil

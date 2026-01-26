@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/takashimokobe/figma-cli-go/internal/figma"
@@ -30,11 +29,12 @@ var meCmd = &cobra.Command{
 			return handleAPIError(err, "Failed to fetch user information")
 		}
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(user)
+			return outputJSON(user)
 		}
 
 		utils.Header("USER INFORMATION")

@@ -13,6 +13,9 @@ coverage.html
 # IDE
 .idea/
 .vscode/
+.cursor/
+.cursorrules
+.cursorrules.md
 *.swp
 *.swo
 *~

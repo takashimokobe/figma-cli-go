@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/takashimokobe/figma-cli-go/internal/figma"
@@ -42,11 +41,12 @@ var projectsListCmd = &cobra.Command{
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch projects for team: %s", teamID))
 		}
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(projects)
+			return outputJSON(projects)
 		}
 
 		utils.Header("PROJECTS")
@@ -80,7 +80,10 @@ var projectsFilesCmd = &cobra.Command{
 			return handleAPIError(err, "Failed to initialize API client")
 		}
 
-		branchData, _ := cmd.Flags().GetBool("branch-data")
+		branchData, err := cmd.Flags().GetBool("branch-data")
+		if err != nil {
+			return fmt.Errorf("failed to get branch-data flag: %w", err)
+		}
 		var files *figma.ProjectFilesResponse
 		err = utils.WithSpinner("Fetching project files", func() error {
 			var err error
@@ -91,11 +94,12 @@ var projectsFilesCmd = &cobra.Command{
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch files for project: %s", projectID))
 		}
 
-		jsonOutput, _ := cmd.Flags().GetBool("json")
+		jsonOutput, err := getJSONFlag(cmd)
+		if err != nil {
+			return err
+		}
 		if jsonOutput {
-			encoder := json.NewEncoder(utils.GetOutputWriter())
-			encoder.SetIndent("", "  ")
-			return encoder.Encode(files)
+			return outputJSON(files)
 		}
 
 		utils.Header("PROJECT FILES")

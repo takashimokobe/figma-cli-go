@@ -221,7 +221,12 @@ All commands support:
 - `--json` — JSON output
 - `--no-color` — Disable colors
 - `--no-spinner` — Disable loading animation
+- `--debug` — Enable debug logging (outputs to stderr)
 - `-o, --output` — Save to file
+
+## Limitations
+
+This is a beta release. See [LIMITATIONS.md](LIMITATIONS.md) for known limitations and planned improvements.
 
 ## License
 
