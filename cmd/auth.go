@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -77,7 +78,10 @@ var authStatusCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		cfg, err := config.Load()
 		if err != nil {
-			return fmt.Errorf("not logged in; run 'fig auth login' or set FIGMA_TOKEN")
+			if errors.Is(err, config.ErrNotAuthenticated) {
+				return fmt.Errorf("not logged in; run 'fig auth login' or set FIGMA_TOKEN")
+			}
+			return err
 		}
 
 		utils.Header("AUTHENTICATION STATUS")
