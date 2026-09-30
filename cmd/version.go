@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/takashimokobe/figma-cli-go/internal/utils"
+
 	"github.com/spf13/cobra"
 )
 
@@ -26,7 +28,7 @@ var versionCmd = &cobra.Command{
 	Short: "Print version information",
 	Long:  "Display version, build date, and git commit information",
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Fprintln(cmd.OutOrStdout(), formatVersion())
+		fmt.Fprintln(utils.GetOutputWriter(), formatVersion())
 	},
 }
 
