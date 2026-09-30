@@ -190,16 +190,16 @@ fig file get myfile
 ## Commands
 
 ```text
-fig auth set|status|logout   Manage authentication
-fig alias set|list|get|del   Manage file aliases
-fig file get|meta|nodes      Get file information
-fig image                    Export images from nodes
-fig comments list|add|del    Manage comments
-fig projects list|files      List projects/files
-fig variables local|pub      Get variables
-fig analytics                Library analytics (Enterprise)
-fig me                       Current user info
-fig version                  Show version info
+fig auth set|status|logout         Manage authentication
+fig alias set|list|get|delete      Manage file aliases
+fig file get|meta|nodes|versions   Get file information
+fig image                          Export images from nodes
+fig comments list|add|delete       Manage comments
+fig projects list|files            List projects/files
+fig variables local|published      Get variables
+fig analytics                      Library analytics (Enterprise)
+fig me                             Current user info
+fig version                        Show version info
 ```
 
 ## Image Export Options
@@ -223,10 +223,6 @@ All commands support:
 - `--no-spinner` — Disable loading animation
 - `--debug` — Enable debug logging (outputs to stderr)
 - `-o, --output` — Save to file
-
-## Limitations
-
-This is a beta release. See [LIMITATIONS.md](LIMITATIONS.md) for known limitations and planned improvements.
 
 ## License
 

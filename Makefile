@@ -5,7 +5,7 @@ BINARY_NAME=fig
 VERSION?=dev
 BUILD_DATE=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 GIT_COMMIT=$(shell git rev-parse --short HEAD 2>/dev/null || echo "unknown")
-LDFLAGS=-ldflags "-X main.version=$(VERSION) -X main.buildDate=$(BUILD_DATE) -X main.gitCommit=$(GIT_COMMIT)"
+LDFLAGS=-ldflags "-X github.com/takashimokobe/figma-cli-go/cmd.version=$(VERSION) -X github.com/takashimokobe/figma-cli-go/cmd.buildDate=$(BUILD_DATE) -X github.com/takashimokobe/figma-cli-go/cmd.gitCommit=$(GIT_COMMIT)"
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'
