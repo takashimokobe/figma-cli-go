@@ -455,7 +455,7 @@ func getInt(m map[string]interface{}, key string) int {
 }
 
 func addAnalyticsActionFlags(cmd *cobra.Command, groupByDefault, groupByHelp string) {
-	cmd.Flags().StringVar(&analyticsGroupBy, "group-by", groupByDefault, groupByHelp)
+	cmd.Flags().StringVar(&analyticsGroupBy, "group-by", "", groupByHelp+" (default "+groupByDefault+")")
 	cmd.Flags().StringVar(&analyticsStartDate, "start-date", "", "Start date (YYYY-MM-DD)")
 	cmd.Flags().StringVar(&analyticsEndDate, "end-date", "", "End date (YYYY-MM-DD)")
 	cmd.Flags().StringVar(&analyticsCursor, "cursor", "", "Pagination cursor")
@@ -463,7 +463,7 @@ func addAnalyticsActionFlags(cmd *cobra.Command, groupByDefault, groupByHelp str
 }
 
 func addAnalyticsUsageFlags(cmd *cobra.Command, groupByDefault, groupByHelp string) {
-	cmd.Flags().StringVar(&analyticsGroupBy, "group-by", groupByDefault, groupByHelp)
+	cmd.Flags().StringVar(&analyticsGroupBy, "group-by", "", groupByHelp+" (default "+groupByDefault+")")
 	cmd.Flags().StringVar(&analyticsCursor, "cursor", "", "Pagination cursor")
 	addJSONFlag(cmd)
 }
