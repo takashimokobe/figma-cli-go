@@ -261,75 +261,66 @@ func TestSetMarkdownOutput(t *testing.T) {
 	}
 }
 
-func TestTableHeader(t *testing.T) {
-	var buf bytes.Buffer
-	outputWriter = &buf
-	defer func() {
-		outputWriter = os.Stdout
-		ResetOutput()
-	}()
-
-	// Test regular table header
+func TestTableWideAndNarrow(t *testing.T) {
+	SetColorEnabled(false)
 	SetMarkdownOutput(false)
-	TableHeader("Name", "Value")
-	output := buf.String()
-	if !strings.Contains(output, "Name") || !strings.Contains(output, "Value") {
-		t.Errorf("TableHeader should contain headers, got: %q", output)
+	t.Cleanup(func() {
+		SetColorEnabled(true)
+		SetMarkdownOutput(false)
+	})
+
+	table := NewTable("ID", "Name", "Description").
+		AddRow("1:23", "PrimaryButton", "Used on all forms and dialogs").
+		AddRow("4:56", "Icon", "Small glyph")
+
+	wide := table.SetWidth(80).String()
+	wantWide := "" +
+		"\n" +
+		"ID   Name          Description                  \n" +
+		"1:23 PrimaryButton Used on all forms and dialogs\n" +
+		"4:56 Icon          Small glyph                  \n"
+	if wide != wantWide {
+		t.Errorf("wide table mismatch\ngot:\n%q\nwant:\n%q", wide, wantWide)
+	}
+	for i, line := range strings.Split(strings.TrimSuffix(wide, "\n"), "\n") {
+		if i == 0 {
+			continue
+		}
+		if len(line) > 80 {
+			t.Errorf("wide line %d len %d > 80: %q", i, len(line), line)
+		}
 	}
 
-	// Test markdown table header
-	buf.Reset()
-	SetMarkdownOutput(true)
-	TableHeader("Name", "Value")
-	output = buf.String()
-	if !strings.Contains(output, "| Name | Value |") {
-		t.Errorf("Markdown TableHeader should contain pipe separators, got: %q", output)
+	narrow := table.SetWidth(40).String()
+	wantNarrow := "" +
+		"\n" +
+		"ID   Name          Description          \n" +
+		"1:23 PrimaryButton Used on all forms ...\n" +
+		"4:56 Icon          Small glyph          \n"
+	if narrow != wantNarrow {
+		t.Errorf("narrow table mismatch\ngot:\n%q\nwant:\n%q", narrow, wantNarrow)
 	}
-	if !strings.Contains(output, "| --- |") {
-		t.Errorf("Markdown TableHeader should contain separator line, got: %q", output)
+	for i, line := range strings.Split(strings.TrimSuffix(narrow, "\n"), "\n") {
+		if i == 0 {
+			continue
+		}
+		if len(line) != 40 {
+			t.Errorf("narrow line %d len %d, want 40: %q", i, len(line), line)
+		}
 	}
 }
 
-func TestTableRow(t *testing.T) {
-	var buf bytes.Buffer
-	outputWriter = &buf
-	defer func() {
-		outputWriter = os.Stdout
-		ResetOutput()
-	}()
-
-	// Set up table header first
-	SetMarkdownOutput(false)
-	TableHeader("Name", "Value")
-
-	// Test regular table row
-	buf.Reset()
-	TableRow("Test", "Data")
-	output := buf.String()
-	if !strings.Contains(output, "Test") || !strings.Contains(output, "Data") {
-		t.Errorf("TableRow should contain values, got: %q", output)
-	}
-
-	// Test markdown table row
-	buf.Reset()
+func TestTableMarkdown(t *testing.T) {
 	SetMarkdownOutput(true)
-	TableHeader("Name", "Value")
-	buf.Reset()
-	TableRow("Test", "Data")
-	output = buf.String()
-	if !strings.Contains(output, "| Test | Data |") {
-		t.Errorf("Markdown TableRow should contain pipe separators, got: %q", output)
-	}
+	t.Cleanup(func() { SetMarkdownOutput(false) })
 
-	// Test escaping pipe characters in markdown
-	buf.Reset()
-	TableRow("Test|Value", "Data")
-	output = buf.String()
-	if strings.Contains(output, "Test|Value") && !strings.Contains(output, "Test\\|Value") {
-		// Pipe should be escaped in markdown mode
-		if !strings.Contains(output, "\\|") {
-			t.Logf("Note: Pipe escaping may not be visible in output, got: %q", output)
-		}
+	got := NewTable("Name", "Value").
+		AddRow("Test", "Data").
+		AddRow("Test|Value", "Data").
+		String()
+	want := "| Name | Value |\n| --- | --- |\n| Test | Data |\n| Test\\|Value | Data |\n"
+	if got != want {
+		t.Errorf("markdown table mismatch\ngot:\n%q\nwant:\n%q", got, want)
 	}
 }
 
@@ -341,31 +332,5 @@ func TestEmptyState(t *testing.T) {
 	output := buf.String()
 	if !strings.Contains(output, "No data available") {
 		t.Errorf("EmptyState should contain message, got: %q", output)
-	}
-}
-
-func TestGetColumnWidth(t *testing.T) {
-	tests := []struct {
-		header string
-		want   int
-	}{
-		{"Node ID", 12},
-		{"ID", 12},
-		{"Key", 28},
-		{"File Key", 28},
-		{"Name", 32},
-		{"Type", 10},
-		{"Description", 40},
-		{"Unknown Header", 14}, // length of header
-		{"X", 10},              // minimum width
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.header, func(t *testing.T) {
-			got := getColumnWidth(tt.header)
-			if got != tt.want {
-				t.Errorf("getColumnWidth(%q) = %d, want %d", tt.header, got, tt.want)
-			}
-		})
 	}
 }

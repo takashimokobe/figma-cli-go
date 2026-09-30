@@ -213,7 +213,7 @@ fig version                        Show version info
 --components      Export all components in the file
 --format, -f      Image format: svg (default), png, jpg, pdf
 --scale, -s       Scale factor: 1, 2, 4
---dir, -d         Download images to directory
+--dir             Download images to directory
 --limit, -l       Limit number of images (0 = all)
 --svg-include-id  Include node ID in SVG output
 ```
@@ -223,6 +223,7 @@ fig version                        Show version info
 All commands support:
 
 - `--json` — JSON output
+- `--markdown` — Markdown tables
 - `--no-color` — Disable colors
 - `--no-spinner` — Disable loading animation
 - `--debug` — Enable debug logging (outputs to stderr)

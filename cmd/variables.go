@@ -88,13 +88,14 @@ EXAMPLES
 		}
 
 		utils.Section("Variable Collections")
-		utils.TableHeader("Name", "Variables", "Modes")
+		collections := utils.NewTable("Name", "Variables", "Modes")
 		for _, id := range sortedKeys(vars.Meta.VariableCollections) {
 			collection := vars.Meta.VariableCollections[id]
 			varCount := fmt.Sprintf("%d", len(collection.VariableIDs))
 			modeCount := fmt.Sprintf("%d", len(collection.Modes))
-			utils.TableRow(collection.Name, varCount, modeCount)
+			collections.AddRow(collection.Name, varCount, modeCount)
 		}
+		collections.Render()
 
 		if len(vars.Meta.Variables) > 0 {
 			// Sort variables by name
@@ -109,7 +110,7 @@ EXAMPLES
 			})
 
 			utils.Section("Variables")
-			utils.TableHeader("Name", "Type", "Value", "Web", "iOS", "Android")
+			table := utils.NewTable("Name", "Type", "Value", "Web", "iOS", "Android")
 			for _, variable := range sortedVars {
 				value := formatVariableValue(variable.ValuesByMode, variable.ResolvedType, variableNames)
 				webSyntax := ""
@@ -120,7 +121,7 @@ EXAMPLES
 					iosSyntax = variable.CodeSyntax["iOS"]
 					androidSyntax = variable.CodeSyntax["ANDROID"]
 				}
-				utils.TableRow(
+				table.AddRow(
 					variable.Name,
 					variable.ResolvedType,
 					value,
@@ -129,6 +130,7 @@ EXAMPLES
 					androidSyntax,
 				)
 			}
+			table.Render()
 
 			// Print summary
 			utils.Section("Summary")
@@ -217,12 +219,13 @@ EXAMPLES
 		}
 
 		utils.Section("Variable Collections")
-		utils.TableHeader("Name", "Variables")
+		collections := utils.NewTable("Name", "Variables")
 		for _, id := range sortedKeys(vars.Meta.VariableCollections) {
 			collection := vars.Meta.VariableCollections[id]
 			varCount := fmt.Sprintf("%d", collectionVarCount[id])
-			utils.TableRow(collection.Name, varCount)
+			collections.AddRow(collection.Name, varCount)
 		}
+		collections.Render()
 
 		if len(vars.Meta.Variables) > 0 {
 			// Sort variables by name and count types
@@ -236,13 +239,12 @@ EXAMPLES
 			})
 
 			utils.Section("Variables")
-			utils.TableHeader("Name", "Type", "Value", "Web")
+			table := utils.NewTable("Name", "Type", "Value", "Web")
 			for _, variable := range sortedVars {
 				varType := ""
 				value := ""
 				webSyntax := ""
 
-				// Look up local variable by key to get type, value, and codeSyntax
 				if localVar, found := localVarByKey[variable.Key]; found {
 					varType = localVar.ResolvedType
 					typeCounts[varType]++
@@ -252,13 +254,14 @@ EXAMPLES
 					}
 				}
 
-				utils.TableRow(
+				table.AddRow(
 					variable.Name,
 					varType,
 					value,
 					webSyntax,
 				)
 			}
+			table.Render()
 
 			// Print summary
 			utils.Section("Summary")
@@ -275,9 +278,6 @@ EXAMPLES
 }
 
 func init() {
-	addJSONFlag(variablesLocalCmd)
-	addJSONFlag(variablesPublishedCmd)
-
 	variablesCmd.AddCommand(variablesLocalCmd)
 	variablesCmd.AddCommand(variablesPublishedCmd)
 	rootCmd.AddCommand(variablesCmd)
