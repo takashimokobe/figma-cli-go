@@ -133,7 +133,11 @@ fig completion fish > ~/.config/fish/completions/fig.fish
 ### 2. Authenticate
 
 ```bash
-fig auth set --token figd_your_token_here
+fig auth login --token figd_your_token_here
+# or
+echo figd_your_token_here | fig auth login --with-token
+# or
+export FIGMA_TOKEN=figd_your_token_here
 ```
 
 ### 3. Verify Setup
@@ -190,7 +194,7 @@ fig file get myfile
 ## Commands
 
 ```text
-fig auth set|status|logout         Manage authentication
+fig auth login|status|token|logout     Manage authentication
 fig alias set|list|get|delete      Manage file aliases
 fig file get|meta|nodes|versions   Get file information
 fig image                          Export images from nodes
