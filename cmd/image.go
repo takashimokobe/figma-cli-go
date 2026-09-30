@@ -53,7 +53,7 @@ EXAMPLES
 	Example: `  fig image ABC123XYZ --components
   fig image ABC123XYZ --ids "1:23,4:56" --format png
   fig image ABC123XYZ --components --dir ./icons`,
-	Args: cobra.ExactArgs(1),
+	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {

@@ -6,7 +6,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/takashimokobe/figma-cli-go/internal/config"
+	"github.com/takashimokobe/figma-cli-go/internal/figma"
 	"github.com/takashimokobe/figma-cli-go/internal/utils"
+
+	"github.com/spf13/cobra"
 )
 
 func TestOutputJSON(t *testing.T) {
@@ -160,100 +164,108 @@ func TestValidateDateFormat(t *testing.T) {
 	}
 }
 
-func TestHandleAPIError(t *testing.T) {
+func TestDescribeError(t *testing.T) {
 	tests := []struct {
-		name        string
-		err         error
-		context     string
-		wantNil     bool
-		wantMessage string
+		name     string
+		err      error
+		wantCode int
+		wantMsg  string
 	}{
 		{
-			name:        "nil error",
-			err:         nil,
-			context:     "test context",
-			wantNil:     true,
-			wantMessage: "",
+			name:     "not authenticated is not treated as 404",
+			err:      handleAPIError(config.ErrNotAuthenticated, "Failed to initialize API client"),
+			wantCode: exitAuth,
+			wantMsg:  authLoginTip,
 		},
 		{
-			name:        "401 unauthorized error",
-			err:         errors.New("401 unauthorized"),
-			context:     "Failed to fetch",
-			wantNil:     false,
-			wantMessage: "Tip: Check your API token",
+			name:     "401",
+			err:      handleAPIError(&figma.APIError{Status: 401, Message: "Unauthorized"}, "Failed to fetch"),
+			wantCode: exitAuth,
+			wantMsg:  authLoginTip,
 		},
 		{
-			name:        "404 not found error",
-			err:         errors.New("404 not found"),
-			context:     "Failed to fetch file",
-			wantNil:     false,
-			wantMessage: "Tip: Verify the file key is correct",
+			name:     "404",
+			err:      handleAPIError(&figma.APIError{Status: 404, Message: "Not found"}, "Failed to fetch file"),
+			wantCode: exitError,
+			wantMsg:  fileKeyTip,
 		},
 		{
-			name:        "403 forbidden error",
-			err:         errors.New("403 forbidden"),
-			context:     "Failed to access",
-			wantNil:     false,
-			wantMessage: "Tip: Check that your API token has the required scopes",
+			name:     "403",
+			err:      &figma.APIError{Status: 403, Message: "Forbidden"},
+			wantCode: exitAuth,
+			wantMsg:  "required scopes",
 		},
 		{
-			name:        "generic error",
-			err:         errors.New("network error"),
-			context:     "Failed to connect",
-			wantNil:     false,
-			wantMessage: "",
+			name:     "429",
+			err:      &figma.APIError{Status: 429, Message: "rate limited"},
+			wantCode: exitError,
+			wantMsg:  rateLimitTip,
 		},
 		{
-			name:        "error with 'unauthorized' keyword",
-			err:         errors.New("request unauthorized"),
-			context:     "test",
-			wantNil:     false,
-			wantMessage: "Tip: Check your API token",
+			name:     "500",
+			err:      &figma.APIError{Status: 500, Message: "boom"},
+			wantCode: exitError,
+			wantMsg:  serverErrorTip,
 		},
 		{
-			name:        "error with 'not found' keyword",
-			err:         errors.New("resource not found"),
-			context:     "test",
-			wantNil:     false,
-			wantMessage: "Tip: Verify the file key is correct",
+			name:     "unknown command",
+			err:      errors.New(`unknown command "fil" for "fig"`),
+			wantCode: exitUsage,
+			wantMsg:  "fig: unknown command",
 		},
 		{
-			name:        "error with 'forbidden' keyword",
-			err:         errors.New("access forbidden"),
-			context:     "test",
-			wantNil:     false,
-			wantMessage: "Tip: Check that your API token has the required scopes",
+			name:     "validation",
+			err:      validateFileKey("short"),
+			wantCode: exitUsage,
+			wantMsg:  "invalid file key",
+		},
+		{
+			name:     "generic",
+			err:      errors.New("network error"),
+			wantCode: exitError,
+			wantMsg:  "fig: network error",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := handleAPIError(tt.err, tt.context)
-			if tt.wantNil {
-				if result != nil {
-					t.Errorf("handleAPIError() = %v, want nil", result)
-				}
-				return
+			code, msg := describeError(tt.err)
+			if code != tt.wantCode {
+				t.Errorf("describeError() code = %d, want %d\nmsg: %s", code, tt.wantCode, msg)
 			}
-
-			if result == nil {
-				t.Error("handleAPIError() returned nil, want error")
-				return
-			}
-
-			errMsg := result.Error()
-			if tt.wantMessage != "" && !strings.Contains(errMsg, tt.wantMessage) {
-				t.Errorf("handleAPIError() error message should contain %q, got: %q", tt.wantMessage, errMsg)
-			}
-
-			// handleAPIError wraps utils.FormatAPIError which formats the context
-			// For generic errors, verify the message is not empty
-			if tt.wantMessage == "" && !strings.Contains(errMsg, "error") && !strings.Contains(errMsg, tt.context) {
-				if errMsg == "" {
-					t.Error("handleAPIError() returned empty error message")
-				}
+			if !strings.Contains(msg, tt.wantMsg) {
+				t.Errorf("describeError() msg %q should contain %q", msg, tt.wantMsg)
 			}
 		})
+	}
+}
+
+func TestDescribeUsageErrorIncludesUsage(t *testing.T) {
+	cmd := &cobra.Command{Use: "demo"}
+	code, msg := describeError(&usageError{cmd: cmd, err: errors.New("accepts 1 arg(s), received 0")})
+	if code != exitUsage {
+		t.Fatalf("code = %d, want %d", code, exitUsage)
+	}
+	if !strings.Contains(msg, "fig: accepts 1 arg(s), received 0") {
+		t.Errorf("missing error text: %s", msg)
+	}
+	if !strings.Contains(msg, "Usage:") {
+		t.Errorf("expected usage in output: %s", msg)
+	}
+}
+
+func TestHandleAPIErrorWraps(t *testing.T) {
+	if err := handleAPIError(nil, "ctx"); err != nil {
+		t.Fatalf("nil should stay nil, got %v", err)
+	}
+	orig := &figma.APIError{Status: 404, Message: "missing"}
+	wrapped := handleAPIError(orig, "Failed to fetch file")
+	var api *figma.APIError
+	if !errors.As(wrapped, &api) {
+		t.Fatalf("wrapped error should still be APIError, got %v", wrapped)
+	}
+	if !strings.Contains(wrapped.Error(), "Failed to fetch file") {
+		t.Errorf("wrapped error missing context: %v", wrapped)
 	}
 }
 
@@ -318,6 +330,9 @@ func TestGetClient(t *testing.T) {
 	client, err := getClient()
 	if err == nil {
 		t.Error("getClient() should fail when config doesn't exist")
+	}
+	if !errors.Is(err, config.ErrNotAuthenticated) {
+		t.Errorf("getClient() error = %v, want ErrNotAuthenticated", err)
 	}
 	if client != nil {
 		t.Error("getClient() should return nil client when error occurs")

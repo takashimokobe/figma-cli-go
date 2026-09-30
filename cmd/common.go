@@ -2,7 +2,9 @@ package cmd
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -13,10 +15,57 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const (
+	exitOK            = 0
+	exitError         = 1
+	exitUsage         = 2
+	exitAuth          = 4
+	authLoginTip      = "Tip: run 'fig auth login' to set your API key"
+	fileKeyTip        = "Tip: verify the file key is correct, or create a shortcut with 'fig alias set'"
+	forbiddenTip      = "Tip: check that your API token has the required scopes. See https://www.figma.com/developers/api#access-tokens"
+	rateLimitTip      = "Tip: wait a moment and try again"
+	serverErrorTip    = "Tip: this is a temporary issue with Figma's API; try again shortly"
+	timeoutTip        = "Tip: check your connection, or use --depth to request less data"
+	invalidFileKeyTip = "Tip: file keys can be extracted from Figma URLs or created with 'fig alias set'"
+)
+
 var jsonOutput bool
+
+type usageError struct {
+	cmd *cobra.Command
+	err error
+}
+
+func (e *usageError) Error() string { return e.err.Error() }
+func (e *usageError) Unwrap() error { return e.err }
+
+type validationError struct {
+	err error
+}
+
+func (e *validationError) Error() string { return e.err.Error() }
+func (e *validationError) Unwrap() error { return e.err }
 
 func addJSONFlag(cmd *cobra.Command) {
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Output as JSON")
+}
+
+func exactArgs(n int) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, args []string) error {
+		if err := cobra.ExactArgs(n)(cmd, args); err != nil {
+			return &usageError{cmd: cmd, err: err}
+		}
+		return nil
+	}
+}
+
+func exactValidArgs(n int) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, args []string) error {
+		if err := cobra.ExactValidArgs(n)(cmd, args); err != nil {
+			return &usageError{cmd: cmd, err: err}
+		}
+		return nil
+	}
 }
 
 func getClient() (*figma.Client, error) {
@@ -34,26 +83,71 @@ func handleAPIError(err error, context string) error {
 	if err == nil {
 		return nil
 	}
-
-	errMsg := err.Error()
-	if strings.Contains(errMsg, "401") || strings.Contains(errMsg, "unauthorized") {
-		return fmt.Errorf("%s\n\nTip: Check your API token with 'fig auth status' or set it with 'fig auth set'", utils.FormatAPIError(err, context))
+	if context == "" {
+		return err
 	}
-	if strings.Contains(errMsg, "404") || strings.Contains(errMsg, "not found") {
-		return fmt.Errorf("%s\n\nTip: Verify the file key is correct. You can use 'fig alias set' to create shortcuts.", utils.FormatAPIError(err, context))
-	}
-	if strings.Contains(errMsg, "403") || strings.Contains(errMsg, "forbidden") {
-		return fmt.Errorf("%s\n\nTip: Check that your API token has the required scopes. See https://www.figma.com/developers/api#access-tokens", utils.FormatAPIError(err, context))
-	}
-
-	return utils.FormatAPIError(err, context)
+	return fmt.Errorf("%s: %w", context, err)
 }
 
 func validateFileKey(key string) error {
 	if err := utils.ValidateFileKey(key); err != nil {
-		return fmt.Errorf("invalid file key: %w\n\nTip: File keys can be extracted from Figma URLs or use aliases with 'fig alias set'", err)
+		return &validationError{err: fmt.Errorf("invalid file key: %w\n\n%s", err, invalidFileKeyTip)}
 	}
 	return nil
+}
+
+func describeError(err error) (int, string) {
+	if err == nil {
+		return exitOK, ""
+	}
+
+	var uerr *usageError
+	if errors.As(err, &uerr) {
+		msg := fmt.Sprintf("fig: %s", uerr.err)
+		if uerr.cmd != nil {
+			msg += "\n" + strings.TrimRight(uerr.cmd.UsageString(), "\n")
+		}
+		return exitUsage, msg
+	}
+
+	var verr *validationError
+	if errors.As(err, &verr) {
+		return exitUsage, "fig: " + verr.Error()
+	}
+
+	msg := err.Error()
+	if strings.HasPrefix(msg, "unknown command") || strings.Contains(msg, "unknown flag") || strings.Contains(msg, "unknown shorthand") {
+		return exitUsage, "fig: " + msg
+	}
+
+	if errors.Is(err, config.ErrNotAuthenticated) {
+		return exitAuth, "fig: not authenticated\n\n" + authLoginTip
+	}
+
+	var api *figma.APIError
+	if errors.As(err, &api) {
+		switch {
+		case api.Status == 401:
+			return exitAuth, fmt.Sprintf("fig: %s\n\n%s", api.Error(), authLoginTip)
+		case api.Status == 403:
+			return exitAuth, fmt.Sprintf("fig: %s\n\n%s", api.Error(), forbiddenTip)
+		case api.Status == 404:
+			return exitError, fmt.Sprintf("fig: %s\n\n%s", api.Error(), fileKeyTip)
+		case api.Status == 429:
+			return exitError, fmt.Sprintf("fig: %s\n\n%s", api.Error(), rateLimitTip)
+		case api.Status >= 500:
+			return exitError, fmt.Sprintf("fig: %s\n\n%s", api.Error(), serverErrorTip)
+		default:
+			return exitError, "fig: " + api.Error()
+		}
+	}
+
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return exitError, fmt.Sprintf("fig: %s\n\n%s", err.Error(), timeoutTip)
+	}
+
+	return exitError, "fig: " + err.Error()
 }
 
 func outputJSON(data interface{}) error {

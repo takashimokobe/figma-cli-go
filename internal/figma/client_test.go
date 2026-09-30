@@ -2,6 +2,7 @@ package figma
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -261,6 +262,54 @@ func TestGetFileVersions(t *testing.T) {
 }
 
 // Helper function to check if error message contains substring
+func TestDoRequestAPIErrorStatus(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte(`{"err":"File not found","status":404}`))
+	}))
+	defer server.Close()
+
+	orig := apiBaseURL
+	apiBaseURL = server.URL
+	t.Cleanup(func() { apiBaseURL = orig })
+
+	client := NewClient("test-token")
+	_, err := client.doRequest("GET", "/files/missing", nil)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("doRequest() error = %v, want APIError", err)
+	}
+	if apiErr.Status != 404 {
+		t.Errorf("APIError.Status = %d, want 404", apiErr.Status)
+	}
+	if apiErr.Message != "File not found" {
+		t.Errorf("APIError.Message = %q, want File not found", apiErr.Message)
+	}
+}
+
+func TestDoRequestUnauthorized(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Write([]byte(`{"err":"Invalid token","status":401}`))
+	}))
+	defer server.Close()
+
+	orig := apiBaseURL
+	apiBaseURL = server.URL
+	t.Cleanup(func() { apiBaseURL = orig })
+
+	client := NewClient("bad")
+	_, err := client.GetMe()
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("GetMe() error = %v, want APIError", err)
+	}
+	if apiErr.Status != 401 {
+		t.Errorf("APIError.Status = %d, want 401", apiErr.Status)
+	}
+}
+
 func contains(s, substr string) bool {
 	return len(s) >= len(substr) && (s == substr || len(s) > len(substr) &&
 		(s[:len(substr)] == substr || s[len(s)-len(substr):] == substr ||

@@ -27,7 +27,7 @@ var commentsListCmd = &cobra.Command{
 	Use:   "list [file-key]",
 	Short: "List all comments on a file",
 	Long:  "Retrieve all comments on a Figma file",
-	Args:  cobra.ExactArgs(1),
+	Args:  exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {
@@ -87,7 +87,7 @@ var commentsAddCmd = &cobra.Command{
 	Use:   "add [file-key]",
 	Short: "Add a comment to a file",
 	Long:  "Add a new comment to a Figma file",
-	Args:  cobra.ExactArgs(1),
+	Args:  exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {
@@ -150,7 +150,7 @@ var commentsDeleteCmd = &cobra.Command{
 	Use:   "delete [file-key] [comment-id]",
 	Short: "Delete a comment",
 	Long:  "Delete a comment from a Figma file (only the author can delete)",
-	Args:  cobra.ExactArgs(2),
+	Args:  exactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {
