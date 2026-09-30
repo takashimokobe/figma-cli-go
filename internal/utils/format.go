@@ -129,9 +129,13 @@ func Truncate(s string, maxLen int) string {
 	return s[:maxLen-3] + "..."
 }
 
-// Column width settings - compact but readable
-var tableColumnWidths []int
+// Column width settings
 var markdownOutput bool
+
+const (
+	tableColSep      = " "
+	tableMinColWidth = 3
+)
 
 // SetMarkdownOutput enables or disables Markdown table format
 func SetMarkdownOutput(enabled bool) {
@@ -143,105 +147,184 @@ func IsMarkdownOutput() bool {
 	return markdownOutput
 }
 
-// getColumnWidth returns appropriate width for a header type
-func getColumnWidth(header string) int {
-	switch header {
-	case "Node ID", "ID":
-		return 12
-	case "Key", "File Key", "Project ID":
-		return 28
-	case "Name", "Component", "Style", "Variable", "File":
-		return 32
-	case "Type":
-		return 10
-	case "Description":
-		return 40
-	case "Image URL", "URL":
-		return 60
-	case "Week":
-		return 12
-	case "Value":
-		return 32
-	case "Web":
-		return 48
-	case "iOS", "Android":
-		return 36
-	default:
-		width := len(header)
-		if width < 10 {
-			return 10
-		}
-		if width > 32 {
-			return 32
-		}
-		return width
-	}
+// Table buffers rows, sizes columns from content, and clamps to a terminal width.
+type Table struct {
+	headers []string
+	rows    [][]string
+	width   int
 }
 
-// TableHeader prints a table header with column widths
-func TableHeader(headers ...string) {
-	// Calculate column widths
-	tableColumnWidths = make([]int, len(headers))
-	for i, h := range headers {
-		tableColumnWidths[i] = getColumnWidth(h)
-	}
-
-	if markdownOutput {
-		// Markdown table header
-		fmt.Fprint(getWriter(), "|")
-		for _, header := range headers {
-			fmt.Fprintf(getWriter(), " %s |", header)
-		}
-		fmt.Fprintln(getWriter())
-		// Separator line
-		fmt.Fprint(getWriter(), "|")
-		for range headers {
-			fmt.Fprint(getWriter(), " --- |")
-		}
-		fmt.Fprintln(getWriter())
-		return
-	}
-
-	fmt.Fprintln(getWriter())
-	for i, header := range headers {
-		if i > 0 {
-			fmt.Fprint(getWriter(), " ")
-		}
-		fmt.Fprintf(getWriter(), "%s%-*s%s", color(ColorBold), tableColumnWidths[i], header, color(ColorReset))
-	}
-	fmt.Fprintln(getWriter())
+// NewTable starts a table with the given headers.
+func NewTable(headers ...string) *Table {
+	return &Table{headers: headers}
 }
 
-// TableRow prints a table row with aligned columns
-func TableRow(values ...string) {
-	if markdownOutput {
-		// Markdown table row
-		fmt.Fprint(getWriter(), "|")
-		for _, value := range values {
-			// Escape pipe characters in values
-			escaped := strings.ReplaceAll(value, "|", "\\|")
-			fmt.Fprintf(getWriter(), " %s |", escaped)
-		}
-		fmt.Fprintln(getWriter())
-		return
-	}
+// AddRow appends a row.
+func (t *Table) AddRow(values ...string) *Table {
+	t.rows = append(t.rows, values)
+	return t
+}
 
-	for i, value := range values {
-		if i > 0 {
-			fmt.Fprint(getWriter(), " ")
+// SetWidth sets the clamp width. 0 uses the terminal (or no clamp off TTY); negative disables clamping.
+func (t *Table) SetWidth(width int) *Table {
+	t.width = width
+	return t
+}
+
+func (t *Table) colCount() int {
+	n := len(t.headers)
+	for _, row := range t.rows {
+		if len(row) > n {
+			n = len(row)
 		}
-		if i < len(tableColumnWidths) {
-			width := tableColumnWidths[i]
-			// Truncate if too long
-			if len(value) > width {
-				value = Truncate(value, width)
+	}
+	return n
+}
+
+func (t *Table) naturalWidths() []int {
+	n := t.colCount()
+	widths := make([]int, n)
+	for i, h := range t.headers {
+		if len(h) > widths[i] {
+			widths[i] = len(h)
+		}
+	}
+	for _, row := range t.rows {
+		for i, cell := range row {
+			if len(cell) > widths[i] {
+				widths[i] = len(cell)
 			}
-			fmt.Fprintf(getWriter(), "%-*s", width, value)
-		} else {
-			fmt.Fprint(getWriter(), value)
 		}
 	}
-	fmt.Fprintln(getWriter())
+	return widths
+}
+
+func (t *Table) clampedWidths() []int {
+	widths := t.naturalWidths()
+	limit := t.width
+	if limit == 0 {
+		limit = outputTerminalWidth()
+	}
+	if limit <= 0 || len(widths) == 0 {
+		return widths
+	}
+
+	total := len(widths) - 1
+	if total < 0 {
+		total = 0
+	}
+	for _, w := range widths {
+		total += w
+	}
+	if total <= limit {
+		return widths
+	}
+
+	flex := 0
+	for i, w := range widths {
+		if w >= widths[flex] {
+			flex = i
+		}
+	}
+	widths[flex] -= total - limit
+	if widths[flex] < tableMinColWidth {
+		widths[flex] = tableMinColWidth
+	}
+	return widths
+}
+
+func padTruncate(s string, width int) string {
+	if width <= 0 {
+		return ""
+	}
+	if len(s) > width {
+		s = Truncate(s, width)
+	}
+	if len(s) < width {
+		return s + strings.Repeat(" ", width-len(s))
+	}
+	return s
+}
+
+func (t *Table) writeMarkdown(w io.Writer) {
+	n := t.colCount()
+	fmt.Fprint(w, "|")
+	for i := 0; i < n; i++ {
+		h := ""
+		if i < len(t.headers) {
+			h = t.headers[i]
+		}
+		fmt.Fprintf(w, " %s |", h)
+	}
+	fmt.Fprintln(w)
+	fmt.Fprint(w, "|")
+	for i := 0; i < n; i++ {
+		fmt.Fprint(w, " --- |")
+	}
+	fmt.Fprintln(w)
+	for _, row := range t.rows {
+		fmt.Fprint(w, "|")
+		for i := 0; i < n; i++ {
+			cell := ""
+			if i < len(row) {
+				cell = strings.ReplaceAll(row[i], "|", "\\|")
+			}
+			fmt.Fprintf(w, " %s |", cell)
+		}
+		fmt.Fprintln(w)
+	}
+}
+
+func (t *Table) writeTo(w io.Writer) {
+	if markdownOutput {
+		t.writeMarkdown(w)
+		return
+	}
+
+	n := t.colCount()
+	if n == 0 {
+		return
+	}
+	widths := t.clampedWidths()
+
+	fmt.Fprintln(w)
+	for i := 0; i < n; i++ {
+		if i > 0 {
+			fmt.Fprint(w, tableColSep)
+		}
+		h := ""
+		if i < len(t.headers) {
+			h = t.headers[i]
+		}
+		fmt.Fprintf(w, "%s%s%s", color(ColorBold), padTruncate(h, widths[i]), color(ColorReset))
+	}
+	fmt.Fprintln(w)
+
+	for _, row := range t.rows {
+		for i := 0; i < n; i++ {
+			if i > 0 {
+				fmt.Fprint(w, tableColSep)
+			}
+			cell := ""
+			if i < len(row) {
+				cell = row[i]
+			}
+			fmt.Fprint(w, padTruncate(cell, widths[i]))
+		}
+		fmt.Fprintln(w)
+	}
+}
+
+// Render writes the table to the current output writer.
+func (t *Table) Render() {
+	t.writeTo(getWriter())
+}
+
+// String returns the table as text (no color unless color is enabled).
+func (t *Table) String() string {
+	var b strings.Builder
+	t.writeTo(&b)
+	return b.String()
 }
 
 // EmptyState prints a message when there's no data

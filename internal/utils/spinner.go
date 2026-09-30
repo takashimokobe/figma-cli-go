@@ -152,6 +152,18 @@ func CheckColorSupport() bool {
 	return isTerminal(f)
 }
 
+func outputTerminalWidth() int {
+	f, ok := outputWriter.(*os.File)
+	if !ok || !isTerminal(f) {
+		return 0
+	}
+	w, _, err := term.GetSize(int(f.Fd()))
+	if err != nil || w <= 0 {
+		return 80
+	}
+	return w
+}
+
 // CheckSpinnerSupport reports whether stderr is a TTY that can show a spinner
 func CheckSpinnerSupport() bool {
 	return isTerminal(os.Stderr)

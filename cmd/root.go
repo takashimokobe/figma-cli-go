@@ -11,10 +11,11 @@ import (
 )
 
 var (
-	noColor    bool
-	noSpinner  bool
-	outputFile string
-	debug      bool
+	noColor        bool
+	noSpinner      bool
+	outputFile     string
+	debug          bool
+	markdownOutput bool
 )
 
 var rootCmd = &cobra.Command{
@@ -53,16 +54,18 @@ LEARN MORE
 				fmt.Fprintf(os.Stderr, "Error opening output file: %v\n", err)
 				os.Exit(1)
 			}
-			if strings.HasSuffix(strings.ToLower(outputFile), ".md") {
-				utils.SetMarkdownOutput(true)
-				utils.Debug("Markdown output enabled")
-			}
 		}
 
 		colorEnabled := !noColor && utils.CheckColorSupport()
 		utils.SetColorEnabled(colorEnabled)
 		utils.SetSpinnerEnabled(!noSpinner && utils.CheckSpinnerSupport())
 		utils.Debug("Color enabled: %v, Spinner enabled: %v", colorEnabled, utils.IsSpinnerEnabled())
+
+		md := markdownOutput
+		if !md && outputFile != "" && strings.HasSuffix(strings.ToLower(outputFile), ".md") {
+			md = true
+		}
+		utils.SetMarkdownOutput(md)
 	},
 	PersistentPostRun: func(cmd *cobra.Command, args []string) {
 		// Close output file if one was opened
@@ -93,6 +96,8 @@ func init() {
 	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "Disable color output")
 	rootCmd.PersistentFlags().BoolVar(&noSpinner, "no-spinner", false, "Disable loading animations")
 	rootCmd.PersistentFlags().StringVarP(&outputFile, "output", "o", "", "Save output to a file")
+	rootCmd.PersistentFlags().BoolVar(&jsonOutput, "json", false, "Output as JSON")
+	rootCmd.PersistentFlags().BoolVar(&markdownOutput, "markdown", false, "Output tables as Markdown")
 	rootCmd.PersistentFlags().BoolVar(&debug, "debug", false, "Enable debug logging")
 
 	// Enable completion

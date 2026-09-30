@@ -50,6 +50,5 @@ var meCmd = &cobra.Command{
 }
 
 func init() {
-	addJSONFlag(meCmd)
 	rootCmd.AddCommand(meCmd)
 }

@@ -57,10 +57,6 @@ type validationError struct {
 func (e *validationError) Error() string { return e.err.Error() }
 func (e *validationError) Unwrap() error { return e.err }
 
-func addJSONFlag(cmd *cobra.Command) {
-	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Output as JSON")
-}
-
 func exactArgs(n int) cobra.PositionalArgs {
 	return func(cmd *cobra.Command, args []string) error {
 		if err := cobra.ExactArgs(n)(cmd, args); err != nil {

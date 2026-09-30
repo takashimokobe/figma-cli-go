@@ -181,13 +181,11 @@ var commentsDeleteCmd = &cobra.Command{
 
 func init() {
 	commentsListCmd.Flags().BoolVar(&commentsAsMD, "as-md", false, "Return comments as markdown")
-	addJSONFlag(commentsListCmd)
 
 	commentsAddCmd.Flags().StringVarP(&commentsMessage, "message", "m", "", "Comment message (required)")
 	commentsAddCmd.Flags().StringVar(&commentsNodeID, "node-id", "", "Node ID to attach comment to")
 	commentsAddCmd.Flags().Float64Var(&commentsX, "x", 0, "X coordinate for comment position")
 	commentsAddCmd.Flags().Float64Var(&commentsY, "y", 0, "Y coordinate for comment position")
-	addJSONFlag(commentsAddCmd)
 
 	commentsCmd.AddCommand(commentsListCmd)
 	commentsCmd.AddCommand(commentsAddCmd)

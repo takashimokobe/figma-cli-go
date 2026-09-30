@@ -123,10 +123,11 @@ var aliasListCmd = &cobra.Command{
 		sortedNames := sortedKeys(aliases)
 
 		utils.Header("ALIASES")
-		utils.TableHeader("Name", "File Key")
+		table := utils.NewTable("Name", "File Key")
 		for _, name := range sortedNames {
-			utils.TableRow(name, aliases[name])
+			table.AddRow(name, aliases[name])
 		}
+		table.Render()
 		fmt.Fprintln(utils.GetOutputWriter())
 		return nil
 	},
@@ -150,9 +151,6 @@ var aliasDeleteCmd = &cobra.Command{
 }
 
 func init() {
-	addJSONFlag(aliasGetCmd)
-	addJSONFlag(aliasListCmd)
-
 	aliasCmd.AddCommand(aliasSetCmd)
 	aliasCmd.AddCommand(aliasGetCmd)
 	aliasCmd.AddCommand(aliasListCmd)

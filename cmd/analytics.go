@@ -84,73 +84,47 @@ func displayActionsAnalytics(analytics *figma.LibraryAnalyticsActionsResponse, g
 		return
 	}
 
+	var table *utils.Table
 	switch config.analyticsType {
 	case "component":
 		if groupBy == "component" {
-			utils.TableHeader("Week", "Component", "Insertions", "Detachments")
+			table = utils.NewTable("Week", "Component", "Insertions", "Detachments")
 			for _, row := range analytics.Rows {
-				week := getString(row, "week")
-				componentName := getString(row, "component_name")
-				insertions := getInt(row, "insertions")
-				detachments := getInt(row, "detachments")
-				utils.TableRow(week, componentName, strconv.Itoa(insertions), strconv.Itoa(detachments))
+				table.AddRow(getString(row, "week"), getString(row, "component_name"), strconv.Itoa(getInt(row, "insertions")), strconv.Itoa(getInt(row, "detachments")))
 			}
 		} else {
-			utils.TableHeader("Week", "Team", "Workspace", "Insertions", "Detachments")
+			table = utils.NewTable("Week", "Team", "Workspace", "Insertions", "Detachments")
 			for _, row := range analytics.Rows {
-				week := getString(row, "week")
-				teamName := getString(row, "team_name")
-				workspaceName := getString(row, "workspace_name")
-				insertions := getInt(row, "insertions")
-				detachments := getInt(row, "detachments")
-				utils.TableRow(week, teamName, workspaceName, strconv.Itoa(insertions), strconv.Itoa(detachments))
+				table.AddRow(getString(row, "week"), getString(row, "team_name"), getString(row, "workspace_name"), strconv.Itoa(getInt(row, "insertions")), strconv.Itoa(getInt(row, "detachments")))
 			}
 		}
 	case "style":
 		if groupBy == "style" {
-			utils.TableHeader("Week", "Style", "Type", "Insertions", "Detachments")
+			table = utils.NewTable("Week", "Style", "Type", "Insertions", "Detachments")
 			for _, row := range analytics.Rows {
-				week := getString(row, "week")
-				styleName := getString(row, "style_name")
-				styleType := getString(row, "style_type")
-				insertions := getInt(row, "insertions")
-				detachments := getInt(row, "detachments")
-				utils.TableRow(week, styleName, styleType, strconv.Itoa(insertions), strconv.Itoa(detachments))
+				table.AddRow(getString(row, "week"), getString(row, "style_name"), getString(row, "style_type"), strconv.Itoa(getInt(row, "insertions")), strconv.Itoa(getInt(row, "detachments")))
 			}
 		} else {
-			utils.TableHeader("Week", "Team", "Workspace", "Insertions", "Detachments")
+			table = utils.NewTable("Week", "Team", "Workspace", "Insertions", "Detachments")
 			for _, row := range analytics.Rows {
-				week := getString(row, "week")
-				teamName := getString(row, "team_name")
-				workspaceName := getString(row, "workspace_name")
-				insertions := getInt(row, "insertions")
-				detachments := getInt(row, "detachments")
-				utils.TableRow(week, teamName, workspaceName, strconv.Itoa(insertions), strconv.Itoa(detachments))
+				table.AddRow(getString(row, "week"), getString(row, "team_name"), getString(row, "workspace_name"), strconv.Itoa(getInt(row, "insertions")), strconv.Itoa(getInt(row, "detachments")))
 			}
 		}
 	case "variable":
 		if groupBy == "variable" {
-			utils.TableHeader("Week", "Variable", "Type", "Collection", "Insertions", "Detachments")
+			table = utils.NewTable("Week", "Variable", "Type", "Collection", "Insertions", "Detachments")
 			for _, row := range analytics.Rows {
-				week := getString(row, "week")
-				variableName := getString(row, "variable_name")
-				variableType := getString(row, "variable_type")
-				collectionName := getString(row, "collection_name")
-				insertions := getInt(row, "insertions")
-				detachments := getInt(row, "detachments")
-				utils.TableRow(week, variableName, variableType, collectionName, strconv.Itoa(insertions), strconv.Itoa(detachments))
+				table.AddRow(getString(row, "week"), getString(row, "variable_name"), getString(row, "variable_type"), getString(row, "collection_name"), strconv.Itoa(getInt(row, "insertions")), strconv.Itoa(getInt(row, "detachments")))
 			}
 		} else {
-			utils.TableHeader("Week", "Team", "Workspace", "Insertions", "Detachments")
+			table = utils.NewTable("Week", "Team", "Workspace", "Insertions", "Detachments")
 			for _, row := range analytics.Rows {
-				week := getString(row, "week")
-				teamName := getString(row, "team_name")
-				workspaceName := getString(row, "workspace_name")
-				insertions := getInt(row, "insertions")
-				detachments := getInt(row, "detachments")
-				utils.TableRow(week, teamName, workspaceName, strconv.Itoa(insertions), strconv.Itoa(detachments))
+				table.AddRow(getString(row, "week"), getString(row, "team_name"), getString(row, "workspace_name"), strconv.Itoa(getInt(row, "insertions")), strconv.Itoa(getInt(row, "detachments")))
 			}
 		}
+	}
+	if table != nil {
+		table.Render()
 	}
 
 	if analytics.NextPage {
@@ -167,70 +141,47 @@ func displayUsagesAnalytics(analytics *figma.LibraryAnalyticsUsagesResponse, gro
 		return
 	}
 
+	var table *utils.Table
 	switch config.analyticsType {
 	case "component":
 		if groupBy == "component" {
-			utils.TableHeader("Component", "Usages", "Teams Using", "Files Using")
+			table = utils.NewTable("Component", "Usages", "Teams Using", "Files Using")
 			for _, row := range analytics.Rows {
-				componentName := getString(row, "component_name")
-				usages := getInt(row, "usages")
-				teamsUsing := getInt(row, "teams_using")
-				filesUsing := getInt(row, "files_using")
-				utils.TableRow(componentName, strconv.Itoa(usages), strconv.Itoa(teamsUsing), strconv.Itoa(filesUsing))
+				table.AddRow(getString(row, "component_name"), strconv.Itoa(getInt(row, "usages")), strconv.Itoa(getInt(row, "teams_using")), strconv.Itoa(getInt(row, "files_using")))
 			}
 		} else {
-			utils.TableHeader("File", "Team", "Workspace", "Usages")
+			table = utils.NewTable("File", "Team", "Workspace", "Usages")
 			for _, row := range analytics.Rows {
-				fileName := getString(row, "file_name")
-				teamName := getString(row, "team_name")
-				workspaceName := getString(row, "workspace_name")
-				usages := getInt(row, "usages")
-				utils.TableRow(fileName, teamName, workspaceName, strconv.Itoa(usages))
+				table.AddRow(getString(row, "file_name"), getString(row, "team_name"), getString(row, "workspace_name"), strconv.Itoa(getInt(row, "usages")))
 			}
 		}
 	case "style":
 		if groupBy == "style" {
-			utils.TableHeader("Style", "Type", "Usages", "Teams Using", "Files Using")
+			table = utils.NewTable("Style", "Type", "Usages", "Teams Using", "Files Using")
 			for _, row := range analytics.Rows {
-				styleName := getString(row, "style_name")
-				styleType := getString(row, "style_type")
-				usages := getInt(row, "usages")
-				teamsUsing := getInt(row, "teams_using")
-				filesUsing := getInt(row, "files_using")
-				utils.TableRow(styleName, styleType, strconv.Itoa(usages), strconv.Itoa(teamsUsing), strconv.Itoa(filesUsing))
+				table.AddRow(getString(row, "style_name"), getString(row, "style_type"), strconv.Itoa(getInt(row, "usages")), strconv.Itoa(getInt(row, "teams_using")), strconv.Itoa(getInt(row, "files_using")))
 			}
 		} else {
-			utils.TableHeader("File", "Team", "Workspace", "Usages")
+			table = utils.NewTable("File", "Team", "Workspace", "Usages")
 			for _, row := range analytics.Rows {
-				fileName := getString(row, "file_name")
-				teamName := getString(row, "team_name")
-				workspaceName := getString(row, "workspace_name")
-				usages := getInt(row, "usages")
-				utils.TableRow(fileName, teamName, workspaceName, strconv.Itoa(usages))
+				table.AddRow(getString(row, "file_name"), getString(row, "team_name"), getString(row, "workspace_name"), strconv.Itoa(getInt(row, "usages")))
 			}
 		}
 	case "variable":
 		if groupBy == "variable" {
-			utils.TableHeader("Variable", "Type", "Collection", "Usages", "Teams Using", "Files Using")
+			table = utils.NewTable("Variable", "Type", "Collection", "Usages", "Teams Using", "Files Using")
 			for _, row := range analytics.Rows {
-				variableName := getString(row, "variable_name")
-				variableType := getString(row, "variable_type")
-				collectionName := getString(row, "collection_name")
-				usages := getInt(row, "usages")
-				teamsUsing := getInt(row, "teams_using")
-				filesUsing := getInt(row, "files_using")
-				utils.TableRow(variableName, variableType, collectionName, strconv.Itoa(usages), strconv.Itoa(teamsUsing), strconv.Itoa(filesUsing))
+				table.AddRow(getString(row, "variable_name"), getString(row, "variable_type"), getString(row, "collection_name"), strconv.Itoa(getInt(row, "usages")), strconv.Itoa(getInt(row, "teams_using")), strconv.Itoa(getInt(row, "files_using")))
 			}
 		} else {
-			utils.TableHeader("File", "Team", "Workspace", "Usages")
+			table = utils.NewTable("File", "Team", "Workspace", "Usages")
 			for _, row := range analytics.Rows {
-				fileName := getString(row, "file_name")
-				teamName := getString(row, "team_name")
-				workspaceName := getString(row, "workspace_name")
-				usages := getInt(row, "usages")
-				utils.TableRow(fileName, teamName, workspaceName, strconv.Itoa(usages))
+				table.AddRow(getString(row, "file_name"), getString(row, "team_name"), getString(row, "workspace_name"), strconv.Itoa(getInt(row, "usages")))
 			}
 		}
+	}
+	if table != nil {
+		table.Render()
 	}
 
 	if analytics.NextPage {
@@ -459,13 +410,11 @@ func addAnalyticsActionFlags(cmd *cobra.Command, groupByDefault, groupByHelp str
 	cmd.Flags().StringVar(&analyticsStartDate, "start-date", "", "Start date (YYYY-MM-DD)")
 	cmd.Flags().StringVar(&analyticsEndDate, "end-date", "", "End date (YYYY-MM-DD)")
 	cmd.Flags().StringVar(&analyticsCursor, "cursor", "", "Pagination cursor")
-	addJSONFlag(cmd)
 }
 
 func addAnalyticsUsageFlags(cmd *cobra.Command, groupByDefault, groupByHelp string) {
 	cmd.Flags().StringVar(&analyticsGroupBy, "group-by", "", groupByHelp+" (default "+groupByDefault+")")
 	cmd.Flags().StringVar(&analyticsCursor, "cursor", "", "Pagination cursor")
-	addJSONFlag(cmd)
 }
 
 func init() {
