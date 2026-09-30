@@ -12,12 +12,11 @@ type Aliases struct {
 }
 
 func getAliasesPath() (string, error) {
-	homeDir, err := os.UserHomeDir()
+	dir, err := configDir()
 	if err != nil {
-		return "", fmt.Errorf("failed to get home directory: %w", err)
+		return "", err
 	}
-	configDir := filepath.Join(homeDir, ".config", "fig")
-	return filepath.Join(configDir, "aliases.json"), nil
+	return filepath.Join(dir, "aliases.json"), nil
 }
 
 func LoadAliases() (*Aliases, error) {

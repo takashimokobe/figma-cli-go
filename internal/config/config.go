@@ -6,24 +6,48 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
+
+const TokenEnv = "FIGMA_TOKEN"
 
 var ErrNotAuthenticated = errors.New("not authenticated")
 
+const (
+	SourceEnv  = "env"
+	SourceFile = "file"
+)
+
 type Config struct {
 	APIKey string `json:"api_key"`
+	Source string `json:"-"`
+	Path   string `json:"-"`
 }
 
-func getConfigPath() (string, error) {
+func configDir() (string, error) {
+	if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" {
+		return filepath.Join(xdg, "fig"), nil
+	}
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("failed to get home directory: %w", err)
 	}
-	configDir := filepath.Join(homeDir, ".config", "fig")
-	return filepath.Join(configDir, "config.json"), nil
+	return filepath.Join(homeDir, ".config", "fig"), nil
+}
+
+func getConfigPath() (string, error) {
+	dir, err := configDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "config.json"), nil
 }
 
 func Load() (*Config, error) {
+	if token := strings.TrimSpace(os.Getenv(TokenEnv)); token != "" {
+		return &Config{APIKey: token, Source: SourceEnv}, nil
+	}
+
 	configPath, err := getConfigPath()
 	if err != nil {
 		return nil, err
@@ -46,6 +70,8 @@ func Load() (*Config, error) {
 		return nil, ErrNotAuthenticated
 	}
 
+	config.Source = SourceFile
+	config.Path = configPath
 	return &config, nil
 }
 
@@ -55,8 +81,8 @@ func Save(apiKey string) error {
 		return err
 	}
 
-	configDir := filepath.Dir(configPath)
-	if err := os.MkdirAll(configDir, 0755); err != nil {
+	dir := filepath.Dir(configPath)
+	if err := os.MkdirAll(dir, 0755); err != nil {
 		return fmt.Errorf("failed to create config directory: %w", err)
 	}
 
