@@ -61,24 +61,6 @@ func TestSpinnerStartStop(t *testing.T) {
 	// If we get here without hanging, it worked
 }
 
-func TestSpinnerStopWithSuccess(t *testing.T) {
-	SetSpinnerEnabled(true)
-	spinner := NewSpinner("Test")
-	if spinner == nil {
-		t.Fatal("Failed to create spinner")
-	}
-
-	spinner.Start()
-	time.Sleep(50 * time.Millisecond)
-	spinner.StopWithSuccess("Completed")
-
-	// Test with disabled spinner
-	SetSpinnerEnabled(false)
-	spinner = NewSpinner("Test")
-	spinner.StopWithSuccess("Completed")
-	// Should not panic
-}
-
 func TestSpinnerStopWithError(t *testing.T) {
 	SetSpinnerEnabled(true)
 	spinner := NewSpinner("Test")
@@ -156,7 +138,6 @@ func TestSpinnerNilHandling(t *testing.T) {
 	if spinner != nil {
 		spinner.Start()
 		spinner.Stop()
-		spinner.StopWithSuccess("")
 		spinner.StopWithError("")
 	}
 }

@@ -65,10 +65,6 @@ EXAMPLES
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch local variables from file: %s\n\nNote: Variables require Enterprise plan and file_variables:read scope", fileKey))
 		}
 
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
 			return outputJSON(vars)
 		}
@@ -188,10 +184,6 @@ EXAMPLES
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch published variables from file: %s\n\nNote: Variables require Enterprise plan and file_variables:read scope", fileKey))
 		}
 
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
 			return outputJSON(vars)
 		}
@@ -281,8 +273,8 @@ EXAMPLES
 }
 
 func init() {
-	variablesLocalCmd.Flags().Bool("json", false, "Output as JSON")
-	variablesPublishedCmd.Flags().Bool("json", false, "Output as JSON")
+	addJSONFlag(variablesLocalCmd)
+	addJSONFlag(variablesPublishedCmd)
 
 	variablesCmd.AddCommand(variablesLocalCmd)
 	variablesCmd.AddCommand(variablesPublishedCmd)

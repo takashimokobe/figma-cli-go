@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"time"
@@ -10,6 +9,13 @@ import (
 	"github.com/takashimokobe/figma-cli-go/internal/utils"
 
 	"github.com/spf13/cobra"
+)
+
+var (
+	analyticsGroupBy   string
+	analyticsStartDate string
+	analyticsEndDate   string
+	analyticsCursor    string
 )
 
 var analyticsCmd = &cobra.Command{
@@ -21,10 +27,8 @@ var analyticsCmd = &cobra.Command{
   fig analytics style-actions ABC123XYZ --start-date 2024-01-01`,
 }
 
-// analyticsConfig holds configuration for analytics commands
 type analyticsConfig struct {
-	analyticsType     string // "component", "style", "variable"
-	analyticsKind     string // "actions" or "usages"
+	analyticsType     string
 	defaultGroupBy    string
 	supportsDateRange bool
 	header            string
@@ -32,57 +36,41 @@ type analyticsConfig struct {
 	errorContext      string
 }
 
-// buildAnalyticsParams builds query parameters from command flags
-func buildAnalyticsParams(cmd *cobra.Command, defaultGroupBy string, supportsDateRange bool) (map[string]string, string, error) {
+func buildAnalyticsParams(defaultGroupBy string, supportsDateRange bool) (map[string]string, string, error) {
 	params := make(map[string]string)
 
-	groupBy, err := cmd.Flags().GetString("group-by")
-	if err != nil {
-		return nil, "", fmt.Errorf("failed to get group-by flag: %w", err)
-	}
+	groupBy := analyticsGroupBy
 	if groupBy == "" {
 		groupBy = defaultGroupBy
 	}
 	params["group_by"] = groupBy
 
 	if supportsDateRange {
-		var startDate, endDate string
-		if sd, err := cmd.Flags().GetString("start-date"); err != nil {
-			return nil, "", fmt.Errorf("failed to get start-date flag: %w", err)
-		} else if sd != "" {
-			if err := validateDateFormat(sd); err != nil {
+		if analyticsStartDate != "" {
+			if err := validateDateFormat(analyticsStartDate); err != nil {
 				return nil, "", fmt.Errorf("invalid start-date: %w", err)
 			}
-			startDate = sd
-			params["start_date"] = startDate
+			params["start_date"] = analyticsStartDate
 		}
 
-		if ed, err := cmd.Flags().GetString("end-date"); err != nil {
-			return nil, "", fmt.Errorf("failed to get end-date flag: %w", err)
-		} else if ed != "" {
-			if err := validateDateFormat(ed); err != nil {
+		if analyticsEndDate != "" {
+			if err := validateDateFormat(analyticsEndDate); err != nil {
 				return nil, "", fmt.Errorf("invalid end-date: %w", err)
 			}
-			endDate = ed
-			params["end_date"] = endDate
+			params["end_date"] = analyticsEndDate
 		}
 
-		// Validate date range: start date must be before end date
-		if startDate != "" && endDate != "" {
-			start, err1 := time.Parse("2006-01-02", startDate)
-			end, err2 := time.Parse("2006-01-02", endDate)
-			if err1 == nil && err2 == nil {
-				if start.After(end) {
-					return nil, "", fmt.Errorf("start date (%s) must be before or equal to end date (%s)", startDate, endDate)
-				}
+		if analyticsStartDate != "" && analyticsEndDate != "" {
+			start, err1 := time.Parse("2006-01-02", analyticsStartDate)
+			end, err2 := time.Parse("2006-01-02", analyticsEndDate)
+			if err1 == nil && err2 == nil && start.After(end) {
+				return nil, "", fmt.Errorf("start date (%s) must be before or equal to end date (%s)", analyticsStartDate, analyticsEndDate)
 			}
 		}
 	}
 
-	if cursor, err := cmd.Flags().GetString("cursor"); err != nil {
-		return nil, "", fmt.Errorf("failed to get cursor flag: %w", err)
-	} else if cursor != "" {
-		params["cursor"] = cursor
+	if analyticsCursor != "" {
+		params["cursor"] = analyticsCursor
 	}
 
 	return params, groupBy, nil
@@ -263,7 +251,7 @@ func runAnalyticsActionsCommand(cmd *cobra.Command, args []string, config analyt
 		return handleAPIError(err, "Failed to initialize API client")
 	}
 
-	params, groupBy, err := buildAnalyticsParams(cmd, config.defaultGroupBy, config.supportsDateRange)
+	params, groupBy, err := buildAnalyticsParams(config.defaultGroupBy, config.supportsDateRange)
 	if err != nil {
 		return err
 	}
@@ -271,28 +259,15 @@ func runAnalyticsActionsCommand(cmd *cobra.Command, args []string, config analyt
 	var analytics *figma.LibraryAnalyticsActionsResponse
 	err = utils.WithSpinner(config.spinnerMessage, func() error {
 		var err error
-		switch config.analyticsType {
-		case "component":
-			analytics, err = client.GetLibraryAnalyticsComponentActions(libraryKey, params)
-		case "style":
-			analytics, err = client.GetLibraryAnalyticsStyleActions(libraryKey, params)
-		case "variable":
-			analytics, err = client.GetLibraryAnalyticsVariableActions(libraryKey, params)
-		}
+		analytics, err = client.GetLibraryAnalyticsActions(config.analyticsType, libraryKey, params)
 		return err
 	})
 	if err != nil {
 		return handleAPIError(err, fmt.Sprintf("%s: %s\n\nNote: Library analytics require Enterprise plan and library_analytics:read scope", config.errorContext, libraryKey))
 	}
 
-	jsonOutput, err := cmd.Flags().GetBool("json")
-	if err != nil {
-		return fmt.Errorf("failed to get json flag: %w", err)
-	}
 	if jsonOutput {
-		encoder := json.NewEncoder(utils.GetOutputWriter())
-		encoder.SetIndent("", "  ")
-		return encoder.Encode(analytics)
+		return outputJSON(analytics)
 	}
 
 	displayActionsAnalytics(analytics, groupBy, config.header, config)
@@ -311,7 +286,7 @@ func runAnalyticsUsagesCommand(cmd *cobra.Command, args []string, config analyti
 		return handleAPIError(err, "Failed to initialize API client")
 	}
 
-	params, groupBy, err := buildAnalyticsParams(cmd, config.defaultGroupBy, false)
+	params, groupBy, err := buildAnalyticsParams(config.defaultGroupBy, false)
 	if err != nil {
 		return err
 	}
@@ -319,28 +294,15 @@ func runAnalyticsUsagesCommand(cmd *cobra.Command, args []string, config analyti
 	var analytics *figma.LibraryAnalyticsUsagesResponse
 	err = utils.WithSpinner(config.spinnerMessage, func() error {
 		var err error
-		switch config.analyticsType {
-		case "component":
-			analytics, err = client.GetLibraryAnalyticsComponentUsages(libraryKey, params)
-		case "style":
-			analytics, err = client.GetLibraryAnalyticsStyleUsages(libraryKey, params)
-		case "variable":
-			analytics, err = client.GetLibraryAnalyticsVariableUsages(libraryKey, params)
-		}
+		analytics, err = client.GetLibraryAnalyticsUsages(config.analyticsType, libraryKey, params)
 		return err
 	})
 	if err != nil {
 		return handleAPIError(err, fmt.Sprintf("%s: %s\n\nNote: Library analytics require Enterprise plan and library_analytics:read scope", config.errorContext, libraryKey))
 	}
 
-	jsonOutput, err := cmd.Flags().GetBool("json")
-	if err != nil {
-		return fmt.Errorf("failed to get json flag: %w", err)
-	}
 	if jsonOutput {
-		encoder := json.NewEncoder(utils.GetOutputWriter())
-		encoder.SetIndent("", "  ")
-		return encoder.Encode(analytics)
+		return outputJSON(analytics)
 	}
 
 	displayUsagesAnalytics(analytics, groupBy, config.header, config)
@@ -359,7 +321,6 @@ var analyticsComponentActionsCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runAnalyticsActionsCommand(cmd, args, analyticsConfig{
 			analyticsType:     "component",
-			analyticsKind:     "actions",
 			defaultGroupBy:    "component",
 			supportsDateRange: true,
 			header:            "COMPONENT ACTIONS ANALYTICS",
@@ -380,7 +341,6 @@ var analyticsComponentUsagesCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runAnalyticsUsagesCommand(cmd, args, analyticsConfig{
 			analyticsType:  "component",
-			analyticsKind:  "usages",
 			defaultGroupBy: "component",
 			header:         "COMPONENT USAGES ANALYTICS",
 			spinnerMessage: "Fetching component usages analytics",
@@ -401,7 +361,6 @@ var analyticsStyleActionsCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runAnalyticsActionsCommand(cmd, args, analyticsConfig{
 			analyticsType:     "style",
-			analyticsKind:     "actions",
 			defaultGroupBy:    "style",
 			supportsDateRange: true,
 			header:            "STYLE ACTIONS ANALYTICS",
@@ -422,7 +381,6 @@ var analyticsStyleUsagesCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runAnalyticsUsagesCommand(cmd, args, analyticsConfig{
 			analyticsType:  "style",
-			analyticsKind:  "usages",
 			defaultGroupBy: "style",
 			header:         "STYLE USAGES ANALYTICS",
 			spinnerMessage: "Fetching style usages analytics",
@@ -443,7 +401,6 @@ var analyticsVariableActionsCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runAnalyticsActionsCommand(cmd, args, analyticsConfig{
 			analyticsType:     "variable",
-			analyticsKind:     "actions",
 			defaultGroupBy:    "variable",
 			supportsDateRange: true,
 			header:            "VARIABLE ACTIONS ANALYTICS",
@@ -464,7 +421,6 @@ var analyticsVariableUsagesCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runAnalyticsUsagesCommand(cmd, args, analyticsConfig{
 			analyticsType:  "variable",
-			analyticsKind:  "usages",
 			defaultGroupBy: "variable",
 			header:         "VARIABLE USAGES ANALYTICS",
 			spinnerMessage: "Fetching variable usages analytics",
@@ -498,36 +454,27 @@ func getInt(m map[string]interface{}, key string) int {
 	return 0
 }
 
+func addAnalyticsActionFlags(cmd *cobra.Command, groupByDefault, groupByHelp string) {
+	cmd.Flags().StringVar(&analyticsGroupBy, "group-by", groupByDefault, groupByHelp)
+	cmd.Flags().StringVar(&analyticsStartDate, "start-date", "", "Start date (YYYY-MM-DD)")
+	cmd.Flags().StringVar(&analyticsEndDate, "end-date", "", "End date (YYYY-MM-DD)")
+	cmd.Flags().StringVar(&analyticsCursor, "cursor", "", "Pagination cursor")
+	addJSONFlag(cmd)
+}
+
+func addAnalyticsUsageFlags(cmd *cobra.Command, groupByDefault, groupByHelp string) {
+	cmd.Flags().StringVar(&analyticsGroupBy, "group-by", groupByDefault, groupByHelp)
+	cmd.Flags().StringVar(&analyticsCursor, "cursor", "", "Pagination cursor")
+	addJSONFlag(cmd)
+}
+
 func init() {
-	analyticsComponentActionsCmd.Flags().String("group-by", "component", "Group by: component or team")
-	analyticsComponentActionsCmd.Flags().String("start-date", "", "Start date (YYYY-MM-DD)")
-	analyticsComponentActionsCmd.Flags().String("end-date", "", "End date (YYYY-MM-DD)")
-	analyticsComponentActionsCmd.Flags().String("cursor", "", "Pagination cursor")
-	analyticsComponentActionsCmd.Flags().Bool("json", false, "Output as JSON")
-
-	analyticsComponentUsagesCmd.Flags().String("group-by", "component", "Group by: component or file")
-	analyticsComponentUsagesCmd.Flags().String("cursor", "", "Pagination cursor")
-	analyticsComponentUsagesCmd.Flags().Bool("json", false, "Output as JSON")
-
-	analyticsStyleActionsCmd.Flags().String("group-by", "style", "Group by: style or team")
-	analyticsStyleActionsCmd.Flags().String("start-date", "", "Start date (YYYY-MM-DD)")
-	analyticsStyleActionsCmd.Flags().String("end-date", "", "End date (YYYY-MM-DD)")
-	analyticsStyleActionsCmd.Flags().String("cursor", "", "Pagination cursor")
-	analyticsStyleActionsCmd.Flags().Bool("json", false, "Output as JSON")
-
-	analyticsStyleUsagesCmd.Flags().String("group-by", "style", "Group by: style or file")
-	analyticsStyleUsagesCmd.Flags().String("cursor", "", "Pagination cursor")
-	analyticsStyleUsagesCmd.Flags().Bool("json", false, "Output as JSON")
-
-	analyticsVariableActionsCmd.Flags().String("group-by", "variable", "Group by: variable or team")
-	analyticsVariableActionsCmd.Flags().String("start-date", "", "Start date (YYYY-MM-DD)")
-	analyticsVariableActionsCmd.Flags().String("end-date", "", "End date (YYYY-MM-DD)")
-	analyticsVariableActionsCmd.Flags().String("cursor", "", "Pagination cursor")
-	analyticsVariableActionsCmd.Flags().Bool("json", false, "Output as JSON")
-
-	analyticsVariableUsagesCmd.Flags().String("group-by", "variable", "Group by: variable or file")
-	analyticsVariableUsagesCmd.Flags().String("cursor", "", "Pagination cursor")
-	analyticsVariableUsagesCmd.Flags().Bool("json", false, "Output as JSON")
+	addAnalyticsActionFlags(analyticsComponentActionsCmd, "component", "Group by: component or team")
+	addAnalyticsUsageFlags(analyticsComponentUsagesCmd, "component", "Group by: component or file")
+	addAnalyticsActionFlags(analyticsStyleActionsCmd, "style", "Group by: style or team")
+	addAnalyticsUsageFlags(analyticsStyleUsagesCmd, "style", "Group by: style or file")
+	addAnalyticsActionFlags(analyticsVariableActionsCmd, "variable", "Group by: variable or team")
+	addAnalyticsUsageFlags(analyticsVariableUsagesCmd, "variable", "Group by: variable or file")
 
 	analyticsCmd.AddCommand(analyticsComponentActionsCmd)
 	analyticsCmd.AddCommand(analyticsComponentUsagesCmd)

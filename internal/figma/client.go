@@ -40,6 +40,17 @@ func NewClient(apiKey string) *Client {
 	}
 }
 
+func queryString(params map[string]string) string {
+	if len(params) == 0 {
+		return ""
+	}
+	values := url.Values{}
+	for k, v := range params {
+		values.Add(k, v)
+	}
+	return "?" + values.Encode()
+}
+
 func (c *Client) doRequest(method, endpoint string, body interface{}) ([]byte, error) {
 	return c.doRequestWithRetry(method, endpoint, body, 0)
 }
@@ -148,14 +159,7 @@ func (c *Client) doRequestWithRetry(method, endpoint string, body interface{}, a
 
 // GetFile retrieves full file content
 func (c *Client) GetFile(fileKey string, params map[string]string) (*FileResponse, error) {
-	endpoint := "/files/" + fileKey
-	if len(params) > 0 {
-		values := url.Values{}
-		for k, v := range params {
-			values.Add(k, v)
-		}
-		endpoint += "?" + values.Encode()
-	}
+	endpoint := "/files/" + fileKey + queryString(params)
 
 	data, err := c.doRequest("GET", endpoint, nil)
 	if err != nil {
@@ -189,14 +193,11 @@ func (c *Client) GetFileMeta(fileKey string) (*FileMetaResponse, error) {
 
 // GetNodes retrieves specific nodes from a file
 func (c *Client) GetNodes(fileKey string, nodeIDs []string, params map[string]string) (*NodesResponse, error) {
-	endpoint := "/files/" + fileKey + "/nodes"
-
-	values := url.Values{}
-	values.Add("ids", strings.Join(nodeIDs, ","))
+	q := map[string]string{"ids": strings.Join(nodeIDs, ",")}
 	for k, v := range params {
-		values.Add(k, v)
+		q[k] = v
 	}
-	endpoint += "?" + values.Encode()
+	endpoint := "/files/" + fileKey + "/nodes" + queryString(q)
 
 	data, err := c.doRequest("GET", endpoint, nil)
 	if err != nil {
@@ -213,14 +214,11 @@ func (c *Client) GetNodes(fileKey string, nodeIDs []string, params map[string]st
 
 // GetImages exports images from nodes
 func (c *Client) GetImages(fileKey string, nodeIDs []string, params map[string]string) (*ImageResponse, error) {
-	endpoint := "/images/" + fileKey
-
-	values := url.Values{}
-	values.Add("ids", strings.Join(nodeIDs, ","))
+	q := map[string]string{"ids": strings.Join(nodeIDs, ",")}
 	for k, v := range params {
-		values.Add(k, v)
+		q[k] = v
 	}
-	endpoint += "?" + values.Encode()
+	endpoint := "/images/" + fileKey + queryString(q)
 
 	data, err := c.doRequest("GET", endpoint, nil)
 	if err != nil {
@@ -368,34 +366,8 @@ func (c *Client) GetPublishedVariables(fileKey string) (*VariablesResponse, erro
 	return &vars, nil
 }
 
-// UpdateVariables creates, updates, or deletes variables
-func (c *Client) UpdateVariables(fileKey string, req *VariablesRequest) (*VariablesResponse, error) {
-	endpoint := "/files/" + fileKey + "/variables"
-
-	data, err := c.doRequest("POST", endpoint, req)
-	if err != nil {
-		return nil, err
-	}
-
-	var vars VariablesResponse
-	if err := json.Unmarshal(data, &vars); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal variables response: %w", err)
-	}
-
-	return &vars, nil
-}
-
-// GetLibraryAnalyticsComponentActions retrieves component actions analytics
-func (c *Client) GetLibraryAnalyticsComponentActions(libraryFileKey string, params map[string]string) (*LibraryAnalyticsActionsResponse, error) {
-	endpoint := "/analytics/libraries/" + libraryFileKey + "/component/actions"
-
-	if len(params) > 0 {
-		values := url.Values{}
-		for k, v := range params {
-			values.Add(k, v)
-		}
-		endpoint += "?" + values.Encode()
-	}
+func (c *Client) GetLibraryAnalyticsActions(kind, libraryFileKey string, params map[string]string) (*LibraryAnalyticsActionsResponse, error) {
+	endpoint := "/analytics/libraries/" + libraryFileKey + "/" + kind + "/actions" + queryString(params)
 
 	data, err := c.doRequest("GET", endpoint, nil)
 	if err != nil {
@@ -410,117 +382,8 @@ func (c *Client) GetLibraryAnalyticsComponentActions(libraryFileKey string, para
 	return &analytics, nil
 }
 
-// GetLibraryAnalyticsComponentUsages retrieves component usages analytics
-func (c *Client) GetLibraryAnalyticsComponentUsages(libraryFileKey string, params map[string]string) (*LibraryAnalyticsUsagesResponse, error) {
-	endpoint := "/analytics/libraries/" + libraryFileKey + "/component/usages"
-
-	if len(params) > 0 {
-		values := url.Values{}
-		for k, v := range params {
-			values.Add(k, v)
-		}
-		endpoint += "?" + values.Encode()
-	}
-
-	data, err := c.doRequest("GET", endpoint, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	var analytics LibraryAnalyticsUsagesResponse
-	if err := json.Unmarshal(data, &analytics); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal analytics response: %w", err)
-	}
-
-	return &analytics, nil
-}
-
-// GetLibraryAnalyticsStyleActions retrieves style actions analytics
-func (c *Client) GetLibraryAnalyticsStyleActions(libraryFileKey string, params map[string]string) (*LibraryAnalyticsActionsResponse, error) {
-	endpoint := "/analytics/libraries/" + libraryFileKey + "/style/actions"
-
-	if len(params) > 0 {
-		values := url.Values{}
-		for k, v := range params {
-			values.Add(k, v)
-		}
-		endpoint += "?" + values.Encode()
-	}
-
-	data, err := c.doRequest("GET", endpoint, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	var analytics LibraryAnalyticsActionsResponse
-	if err := json.Unmarshal(data, &analytics); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal analytics response: %w", err)
-	}
-
-	return &analytics, nil
-}
-
-// GetLibraryAnalyticsStyleUsages retrieves style usages analytics
-func (c *Client) GetLibraryAnalyticsStyleUsages(libraryFileKey string, params map[string]string) (*LibraryAnalyticsUsagesResponse, error) {
-	endpoint := "/analytics/libraries/" + libraryFileKey + "/style/usages"
-
-	if len(params) > 0 {
-		values := url.Values{}
-		for k, v := range params {
-			values.Add(k, v)
-		}
-		endpoint += "?" + values.Encode()
-	}
-
-	data, err := c.doRequest("GET", endpoint, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	var analytics LibraryAnalyticsUsagesResponse
-	if err := json.Unmarshal(data, &analytics); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal analytics response: %w", err)
-	}
-
-	return &analytics, nil
-}
-
-// GetLibraryAnalyticsVariableActions retrieves variable actions analytics
-func (c *Client) GetLibraryAnalyticsVariableActions(libraryFileKey string, params map[string]string) (*LibraryAnalyticsActionsResponse, error) {
-	endpoint := "/analytics/libraries/" + libraryFileKey + "/variable/actions"
-
-	if len(params) > 0 {
-		values := url.Values{}
-		for k, v := range params {
-			values.Add(k, v)
-		}
-		endpoint += "?" + values.Encode()
-	}
-
-	data, err := c.doRequest("GET", endpoint, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	var analytics LibraryAnalyticsActionsResponse
-	if err := json.Unmarshal(data, &analytics); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal analytics response: %w", err)
-	}
-
-	return &analytics, nil
-}
-
-// GetLibraryAnalyticsVariableUsages retrieves variable usages analytics
-func (c *Client) GetLibraryAnalyticsVariableUsages(libraryFileKey string, params map[string]string) (*LibraryAnalyticsUsagesResponse, error) {
-	endpoint := "/analytics/libraries/" + libraryFileKey + "/variable/usages"
-
-	if len(params) > 0 {
-		values := url.Values{}
-		for k, v := range params {
-			values.Add(k, v)
-		}
-		endpoint += "?" + values.Encode()
-	}
+func (c *Client) GetLibraryAnalyticsUsages(kind, libraryFileKey string, params map[string]string) (*LibraryAnalyticsUsagesResponse, error) {
+	endpoint := "/analytics/libraries/" + libraryFileKey + "/" + kind + "/usages" + queryString(params)
 
 	data, err := c.doRequest("GET", endpoint, nil)
 	if err != nil {

@@ -17,6 +17,18 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var (
+	imageComponents        bool
+	imageIDs               []string
+	imageLimit             int
+	imageFormat            string
+	imageScale             float32
+	imageSVGIncludeID      bool
+	imageSVGSimplifyStroke bool
+	imageAbsoluteBounds    bool
+	imageDir               string
+)
+
 var imageCmd = &cobra.Command{
 	Use:   "image [file-key]",
 	Short: "Export images from nodes",
@@ -48,33 +60,17 @@ EXAMPLES
 			return err
 		}
 
-		components, err := cmd.Flags().GetBool("components")
-		if err != nil {
-			return fmt.Errorf("failed to get components flag: %w", err)
-		}
-		ids, err := cmd.Flags().GetStringSlice("ids")
-		if err != nil {
-			return fmt.Errorf("failed to get ids flag: %w", err)
-		}
-		limit, err := cmd.Flags().GetInt("limit")
-		if err != nil {
-			return fmt.Errorf("failed to get limit flag: %w", err)
-		}
-
 		client, err := getClient()
 		if err != nil {
 			return handleAPIError(err, "Failed to initialize API client")
 		}
 
-		// Map to store component names (nodeID -> name)
+		ids := append([]string{}, imageIDs...)
 		componentNames := make(map[string]string)
-		// Map to store component descriptions (nodeID -> description)
 		componentDescriptions := make(map[string]string)
-		// Map to store parent containers (nodeID -> parent container name)
 		parentContainers := make(map[string]string)
 
-		// If --components flag is set, fetch file and extract component IDs
-		if components {
+		if imageComponents {
 			var file *figma.FileResponse
 			err = utils.WithSpinner("Fetching components", func() error {
 				var err error
@@ -85,15 +81,13 @@ EXAMPLES
 				return handleAPIError(err, "Failed to fetch file")
 			}
 
-			// Build parent container map by traversing document tree
 			if file.Document != nil {
 				buildParentContainerMap(file.Document, []string{}, parentContainers)
 			}
 
-			// Extract component node IDs, names, and descriptions
 			count := 0
 			for nodeID, component := range file.Components {
-				if limit > 0 && count >= limit {
+				if imageLimit > 0 && count >= imageLimit {
 					break
 				}
 				ids = append(ids, nodeID)
@@ -112,58 +106,35 @@ EXAMPLES
 		}
 
 		params := make(map[string]string)
-		format, err := cmd.Flags().GetString("format")
-		if err != nil {
-			return fmt.Errorf("failed to get format flag: %w", err)
-		}
+		format := imageFormat
 		if format != "" {
-			// Validate format
 			validFormats := map[string]bool{"png": true, "jpg": true, "svg": true, "pdf": true}
 			if !validFormats[strings.ToLower(format)] {
 				return fmt.Errorf("invalid format: %s (valid formats: png, jpg, svg, pdf)", format)
 			}
 			params["format"] = format
 		}
-		scale, err := cmd.Flags().GetFloat32("scale")
-		if err != nil {
-			return fmt.Errorf("failed to get scale flag: %w", err)
-		}
-		if scale > 0 {
-			// Validate scale
-			if scale != 1 && scale != 2 && scale != 4 {
-				return fmt.Errorf("invalid scale: %.0f (valid scales: 1, 2, 4)", scale)
+		if imageScale > 0 {
+			if imageScale != 1 && imageScale != 2 && imageScale != 4 {
+				return fmt.Errorf("invalid scale: %.0f (valid scales: 1, 2, 4)", imageScale)
 			}
-			params["scale"] = strconv.FormatFloat(float64(scale), 'f', -1, 32)
+			params["scale"] = strconv.FormatFloat(float64(imageScale), 'f', -1, 32)
 		}
-		svgIncludeID, err := cmd.Flags().GetBool("svg-include-id")
-		if err != nil {
-			return fmt.Errorf("failed to get svg-include-id flag: %w", err)
-		}
-		if svgIncludeID {
+		if imageSVGIncludeID {
 			params["svg_include_id"] = "true"
 		}
-		svgSimplifyStroke, err := cmd.Flags().GetBool("svg-simplify-stroke")
-		if err != nil {
-			return fmt.Errorf("failed to get svg-simplify-stroke flag: %w", err)
-		}
-		if svgSimplifyStroke {
+		if imageSVGSimplifyStroke {
 			params["svg_simplify_stroke"] = "true"
 		}
-		useAbsoluteBounds, err := cmd.Flags().GetBool("use-absolute-bounds")
-		if err != nil {
-			return fmt.Errorf("failed to get use-absolute-bounds flag: %w", err)
-		}
-		if useAbsoluteBounds {
+		if imageAbsoluteBounds {
 			params["use_absolute_bounds"] = "true"
 		}
 
-		// Batch large requests to avoid 413 Payload Too Large errors
 		const batchSize = 50
 		var allImages = make(map[string]string)
 		var hasError bool
 
 		if len(ids) > batchSize {
-			// Process in batches
 			totalBatches := (len(ids) + batchSize - 1) / batchSize
 			err = utils.WithSpinner(fmt.Sprintf("Exporting images (%d batches)", totalBatches), func() error {
 				for i := 0; i < len(ids); i += batchSize {
@@ -178,7 +149,6 @@ EXAMPLES
 						return fmt.Errorf("batch %d/%d failed: %w", (i/batchSize)+1, totalBatches, err)
 					}
 
-					// Merge results
 					for nodeID, imageURL := range batchImages.Images {
 						allImages[nodeID] = imageURL
 					}
@@ -189,7 +159,6 @@ EXAMPLES
 				return nil
 			})
 		} else {
-			// Single request for small batches
 			var images *figma.ImageResponse
 			err = utils.WithSpinner("Exporting images", func() error {
 				var err error
@@ -207,10 +176,6 @@ EXAMPLES
 			return handleAPIError(err, fmt.Sprintf("Failed to export images from file: %s", fileKey))
 		}
 
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
 			response := &figma.ImageResponse{
 				Images: allImages,
@@ -219,33 +184,27 @@ EXAMPLES
 			return outputJSON(response)
 		}
 
-		utils.Header("EXPORTED IMAGES")
-		if hasError {
-			utils.Warning("Some images failed to export")
-			fmt.Fprintln(utils.GetOutputWriter())
-		}
-
 		if len(allImages) == 0 {
+			utils.Header("EXPORTED IMAGES")
+			if hasError {
+				utils.Warning("Some images failed to export")
+				fmt.Fprintln(utils.GetOutputWriter())
+			}
 			utils.EmptyState("No images exported")
 			return nil
 		}
 
-		// Download images if output directory is specified
-		outputDir, err := cmd.Flags().GetString("dir")
-		if err != nil {
-			return fmt.Errorf("failed to get dir flag: %w", err)
-		}
-		if outputDir != "" {
+		if imageDir != "" {
 			if format == "" {
 				format = "svg"
 			}
-			downloaded, failed, failedItems, err := downloadImages(allImages, outputDir, format, componentNames, componentDescriptions, parentContainers)
+			downloaded, failed, failedItems, err := downloadImages(allImages, imageDir, format, componentNames, componentDescriptions, parentContainers)
 			if err != nil {
 				return fmt.Errorf("failed to download images: %w", err)
 			}
 
 			utils.Header("DOWNLOADED IMAGES")
-			utils.KeyValue("Directory", outputDir)
+			utils.KeyValue("Directory", imageDir)
 			utils.KeyValue("Downloaded", fmt.Sprintf("%d", downloaded))
 			if failed > 0 {
 				utils.KeyValue("Failed", fmt.Sprintf("%d", failed))
@@ -259,7 +218,6 @@ EXAMPLES
 			return nil
 		}
 
-		// Otherwise, just show URLs
 		utils.Header("EXPORTED IMAGES")
 		if hasError {
 			utils.Warning("Some images failed to export")
@@ -276,16 +234,16 @@ EXAMPLES
 }
 
 func init() {
-	imageCmd.Flags().StringSliceP("ids", "i", []string{}, "Comma-separated list of node IDs")
-	imageCmd.Flags().Bool("components", false, "Export images for all components")
-	imageCmd.Flags().StringP("format", "f", "svg", "Image format (png, jpg, svg, pdf)")
-	imageCmd.Flags().Float32P("scale", "s", 0, "Image scale (1, 2, 4)")
-	imageCmd.Flags().Bool("svg-include-id", false, "Include node ID in SVG")
-	imageCmd.Flags().Bool("svg-simplify-stroke", false, "Simplify strokes in SVG")
-	imageCmd.Flags().Bool("use-absolute-bounds", false, "Use absolute bounds")
-	imageCmd.Flags().StringP("dir", "d", "", "Download images to directory")
-	imageCmd.Flags().IntP("limit", "l", 0, "Limit number of images to download (0 = all)")
-	imageCmd.Flags().Bool("json", false, "Output as JSON")
+	imageCmd.Flags().StringSliceVarP(&imageIDs, "ids", "i", []string{}, "Comma-separated list of node IDs")
+	imageCmd.Flags().BoolVar(&imageComponents, "components", false, "Export images for all components")
+	imageCmd.Flags().StringVarP(&imageFormat, "format", "f", "svg", "Image format (png, jpg, svg, pdf)")
+	imageCmd.Flags().Float32VarP(&imageScale, "scale", "s", 0, "Image scale (1, 2, 4)")
+	imageCmd.Flags().BoolVar(&imageSVGIncludeID, "svg-include-id", false, "Include node ID in SVG")
+	imageCmd.Flags().BoolVar(&imageSVGSimplifyStroke, "svg-simplify-stroke", false, "Simplify strokes in SVG")
+	imageCmd.Flags().BoolVar(&imageAbsoluteBounds, "use-absolute-bounds", false, "Use absolute bounds")
+	imageCmd.Flags().StringVarP(&imageDir, "dir", "d", "", "Download images to directory")
+	imageCmd.Flags().IntVarP(&imageLimit, "limit", "l", 0, "Limit number of images to download (0 = all)")
+	addJSONFlag(imageCmd)
 	rootCmd.AddCommand(imageCmd)
 }
 

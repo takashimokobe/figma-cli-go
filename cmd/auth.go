@@ -12,6 +12,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var (
+	authToken   string
+	authShowKey bool
+)
+
 var authCmd = &cobra.Command{
 	Use:   "auth",
 	Short: "Manage API authentication",
@@ -23,10 +28,7 @@ var authSetCmd = &cobra.Command{
 	Short: "Set your Figma API key",
 	Long:  "Set your Figma API key. You can provide it via --token flag or it will prompt you.",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		token, err := cmd.Flags().GetString("token")
-		if err != nil {
-			return fmt.Errorf("failed to get token flag: %w", err)
-		}
+		token := authToken
 
 		if token == "" {
 			reader := bufio.NewReader(os.Stdin)
@@ -74,13 +76,8 @@ By default, the API key is masked for security. Use --show-key to display it in 
 			return fmt.Errorf("failed to load config: %w", err)
 		}
 
-		showKey, err := cmd.Flags().GetBool("show-key")
-		if err != nil {
-			return fmt.Errorf("failed to get show-key flag: %w", err)
-		}
-
 		utils.Header("AUTHENTICATION STATUS")
-		if showKey {
+		if authShowKey {
 			utils.KeyValue("API Key", cfg.APIKey)
 			utils.Warning("⚠ API key displayed in full - keep this secure!")
 		} else {
@@ -117,8 +114,8 @@ func maskAPIKey(key string) string {
 }
 
 func init() {
-	authSetCmd.Flags().StringP("token", "t", "", "Figma API key")
-	authStatusCmd.Flags().Bool("show-key", false, "Display the full API key (use with caution)")
+	authSetCmd.Flags().StringVarP(&authToken, "token", "t", "", "Figma API key")
+	authStatusCmd.Flags().BoolVar(&authShowKey, "show-key", false, "Display the full API key (use with caution)")
 	authCmd.AddCommand(authSetCmd)
 	authCmd.AddCommand(authStatusCmd)
 	authCmd.AddCommand(authLogoutCmd)

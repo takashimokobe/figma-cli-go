@@ -5,18 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync"
 )
 
 type Config struct {
 	APIKey string `json:"api_key"`
 }
-
-var (
-	configCache     *Config
-	configCacheLock sync.RWMutex
-	configCachePath string
-)
 
 func getConfigPath() (string, error) {
 	homeDir, err := os.UserHomeDir()
@@ -33,16 +26,6 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
-	// Check cache first
-	configCacheLock.RLock()
-	if configCache != nil && configCachePath == configPath {
-		cached := configCache
-		configCacheLock.RUnlock()
-		return cached, nil
-	}
-	configCacheLock.RUnlock()
-
-	// Load from disk
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -59,12 +42,6 @@ func Load() (*Config, error) {
 	if config.APIKey == "" {
 		return nil, fmt.Errorf("API key not set. Run 'fig auth' to set your API key")
 	}
-
-	// Update cache
-	configCacheLock.Lock()
-	configCache = &config
-	configCachePath = configPath
-	configCacheLock.Unlock()
 
 	return &config, nil
 }
@@ -93,12 +70,6 @@ func Save(apiKey string) error {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
 
-	// Update cache
-	configCacheLock.Lock()
-	configCache = &config
-	configCachePath = configPath
-	configCacheLock.Unlock()
-
 	return nil
 }
 
@@ -115,21 +86,7 @@ func Remove() error {
 		return fmt.Errorf("failed to remove config file: %w", err)
 	}
 
-	// Clear cache
-	configCacheLock.Lock()
-	configCache = nil
-	configCachePath = ""
-	configCacheLock.Unlock()
-
 	return nil
-}
-
-// ClearCache clears the config cache (useful for testing)
-func ClearCache() {
-	configCacheLock.Lock()
-	configCache = nil
-	configCachePath = ""
-	configCacheLock.Unlock()
 }
 
 func Exists() bool {

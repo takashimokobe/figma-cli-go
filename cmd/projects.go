@@ -9,6 +9,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var projectBranchData bool
+
 var projectsCmd = &cobra.Command{
 	Use:   "projects",
 	Short: "List projects and files",
@@ -41,10 +43,6 @@ var projectsListCmd = &cobra.Command{
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch projects for team: %s", teamID))
 		}
 
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
 			return outputJSON(projects)
 		}
@@ -80,24 +78,16 @@ var projectsFilesCmd = &cobra.Command{
 			return handleAPIError(err, "Failed to initialize API client")
 		}
 
-		branchData, err := cmd.Flags().GetBool("branch-data")
-		if err != nil {
-			return fmt.Errorf("failed to get branch-data flag: %w", err)
-		}
 		var files *figma.ProjectFilesResponse
 		err = utils.WithSpinner("Fetching project files", func() error {
 			var err error
-			files, err = client.GetProjectFiles(projectID, branchData)
+			files, err = client.GetProjectFiles(projectID, projectBranchData)
 			return err
 		})
 		if err != nil {
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch files for project: %s", projectID))
 		}
 
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
 			return outputJSON(files)
 		}
@@ -122,9 +112,9 @@ var projectsFilesCmd = &cobra.Command{
 }
 
 func init() {
-	projectsListCmd.Flags().Bool("json", false, "Output as JSON")
-	projectsFilesCmd.Flags().Bool("branch-data", false, "Include branch data")
-	projectsFilesCmd.Flags().Bool("json", false, "Output as JSON")
+	addJSONFlag(projectsListCmd)
+	projectsFilesCmd.Flags().BoolVar(&projectBranchData, "branch-data", false, "Include branch data")
+	addJSONFlag(projectsFilesCmd)
 
 	projectsCmd.AddCommand(projectsListCmd)
 	projectsCmd.AddCommand(projectsFilesCmd)
