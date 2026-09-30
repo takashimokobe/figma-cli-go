@@ -98,7 +98,8 @@ EXAMPLES
 				if fileComponents {
 					// Format components as an array with nodeId included
 					components := make([]map[string]interface{}, 0)
-					for nodeID, comp := range file.Components {
+					for _, nodeID := range sortedKeys(file.Components) {
+						comp := file.Components[nodeID]
 						components = append(components, map[string]interface{}{
 							"nodeId":      nodeID,
 							"key":         comp.Key,
@@ -108,9 +109,9 @@ EXAMPLES
 					}
 					filteredOutput["components"] = components
 
-					// Format component sets as an array with nodeId included
 					componentSets := make([]map[string]interface{}, 0)
-					for nodeID, comp := range file.ComponentSets {
+					for _, nodeID := range sortedKeys(file.ComponentSets) {
+						comp := file.ComponentSets[nodeID]
 						componentSets = append(componentSets, map[string]interface{}{
 							"nodeId":      nodeID,
 							"key":         comp.Key,
@@ -129,7 +130,8 @@ EXAMPLES
 				if fileStyles {
 					// Format styles as an array with nodeId included
 					styles := make([]map[string]interface{}, 0)
-					for nodeID, style := range file.Styles {
+					for _, nodeID := range sortedKeys(file.Styles) {
+						style := file.Styles[nodeID]
 						styles = append(styles, map[string]interface{}{
 							"nodeId":      nodeID,
 							"key":         style.Key,
@@ -221,7 +223,8 @@ func displayComponents(file *figma.FileResponse) {
 	if len(file.Components) > 0 {
 		utils.Section(fmt.Sprintf("Components (%d)", len(file.Components)))
 		utils.TableHeader("Node ID", "Name", "Description")
-		for nodeID, component := range file.Components {
+		for _, nodeID := range sortedKeys(file.Components) {
+			component := file.Components[nodeID]
 			desc := component.Description
 			if desc == "" {
 				desc = "-"
@@ -233,7 +236,8 @@ func displayComponents(file *figma.FileResponse) {
 	if len(file.ComponentSets) > 0 {
 		utils.Section(fmt.Sprintf("Component Sets (%d)", len(file.ComponentSets)))
 		utils.TableHeader("Node ID", "Name", "Description")
-		for nodeID, componentSet := range file.ComponentSets {
+		for _, nodeID := range sortedKeys(file.ComponentSets) {
+			componentSet := file.ComponentSets[nodeID]
 			desc := componentSet.Description
 			if desc == "" {
 				desc = "-"
@@ -259,13 +263,14 @@ func displayStyles(file *figma.FileResponse) {
 	}
 
 	utils.KeyValue("Total Styles", fmt.Sprintf("%d", len(file.Styles)))
-	for styleType, count := range stylesByType {
-		utils.KeyValue(fmt.Sprintf("  %s", styleType), fmt.Sprintf("%d", count))
+	for _, styleType := range sortedKeys(stylesByType) {
+		utils.KeyValue(fmt.Sprintf("  %s", styleType), fmt.Sprintf("%d", stylesByType[styleType]))
 	}
 
 	utils.Section(fmt.Sprintf("All Styles (%d)", len(file.Styles)))
 	utils.TableHeader("Node ID", "Name", "Type", "Description")
-	for nodeID, style := range file.Styles {
+	for _, nodeID := range sortedKeys(file.Styles) {
+		style := file.Styles[nodeID]
 		desc := style.Description
 		if desc == "" {
 			desc = "-"
@@ -450,7 +455,8 @@ var fileNodesCmd = &cobra.Command{
 		}
 
 		utils.TableHeader("Node ID", "Name", "Type")
-		for nodeID, nodeResp := range nodes.Nodes {
+		for _, nodeID := range sortedKeys(nodes.Nodes) {
+			nodeResp := nodes.Nodes[nodeID]
 			if nodeResp.Document != nil {
 				utils.TableRow(nodeID, nodeResp.Document.Name, nodeResp.Document.Type)
 			} else {

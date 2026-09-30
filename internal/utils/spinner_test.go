@@ -112,19 +112,24 @@ func TestWithSpinner(t *testing.T) {
 }
 
 func TestCheckColorSupport(t *testing.T) {
-	// Test with NO_COLOR set
-	os.Setenv("NO_COLOR", "1")
-	defer os.Unsetenv("NO_COLOR")
-
-	supported := CheckColorSupport()
-	if supported {
+	t.Setenv("NO_COLOR", "1")
+	if CheckColorSupport() {
 		t.Error("CheckColorSupport() should return false when NO_COLOR is set")
 	}
+}
 
-	// Test without NO_COLOR (may vary by environment)
-	os.Unsetenv("NO_COLOR")
-	// Just verify it doesn't panic
-	_ = CheckColorSupport()
+func TestCheckColorSupportFileWriter(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	tmp := t.TempDir()
+	path := tmp + "/out.txt"
+	if err := SetOutputFile(path); err != nil {
+		t.Fatal(err)
+	}
+	defer ResetOutput()
+
+	if CheckColorSupport() {
+		t.Error("CheckColorSupport() should return false when writing to a file")
+	}
 }
 
 func TestSpinnerNilHandling(t *testing.T) {

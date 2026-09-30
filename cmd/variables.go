@@ -89,7 +89,8 @@ EXAMPLES
 
 		utils.Section("Variable Collections")
 		utils.TableHeader("Name", "Variables", "Modes")
-		for _, collection := range vars.Meta.VariableCollections {
+		for _, id := range sortedKeys(vars.Meta.VariableCollections) {
+			collection := vars.Meta.VariableCollections[id]
 			varCount := fmt.Sprintf("%d", len(collection.VariableIDs))
 			modeCount := fmt.Sprintf("%d", len(collection.Modes))
 			utils.TableRow(collection.Name, varCount, modeCount)
@@ -217,7 +218,8 @@ EXAMPLES
 
 		utils.Section("Variable Collections")
 		utils.TableHeader("Name", "Variables")
-		for id, collection := range vars.Meta.VariableCollections {
+		for _, id := range sortedKeys(vars.Meta.VariableCollections) {
+			collection := vars.Meta.VariableCollections[id]
 			varCount := fmt.Sprintf("%d", collectionVarCount[id])
 			utils.TableRow(collection.Name, varCount)
 		}
@@ -287,12 +289,12 @@ func formatVariableValue(valuesByMode map[string]interface{}, resolvedType strin
 		return "—"
 	}
 
-	// Get the first mode's value (default mode)
-	var value interface{}
-	for _, v := range valuesByMode {
-		value = v
-		break
+	keys := make([]string, 0, len(valuesByMode))
+	for k := range valuesByMode {
+		keys = append(keys, k)
 	}
+	sort.Strings(keys)
+	value := valuesByMode[keys[0]]
 
 	if value == nil {
 		return "—"
