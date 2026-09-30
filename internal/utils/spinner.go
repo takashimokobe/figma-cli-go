@@ -1,8 +1,10 @@
 package utils
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"sync"
 	"time"
 
 	"golang.org/x/term"
@@ -11,7 +13,15 @@ import (
 var (
 	spinnerEnabled = true
 	colorEnabled   = true
+	spinnerContext = context.Background()
 )
+
+func SetSpinnerContext(ctx context.Context) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	spinnerContext = ctx
+}
 
 // SetSpinnerEnabled enables or disables spinner animations
 func SetSpinnerEnabled(enabled bool) {
@@ -37,8 +47,9 @@ func IsSpinnerEnabled() bool {
 type Spinner struct {
 	frames   []string
 	message  string
-	stopChan chan bool
-	doneChan chan bool
+	stopChan chan struct{}
+	doneChan chan struct{}
+	stopOnce sync.Once
 }
 
 func isTerminal(f *os.File) bool {
@@ -58,8 +69,8 @@ func NewSpinner(message string) *Spinner {
 	return &Spinner{
 		frames:   frames,
 		message:  message,
-		stopChan: make(chan bool),
-		doneChan: make(chan bool),
+		stopChan: make(chan struct{}),
+		doneChan: make(chan struct{}),
 	}
 }
 
@@ -70,26 +81,35 @@ func (s *Spinner) Start() {
 	}
 
 	go func() {
+		defer close(s.doneChan)
 		i := 0
+		ticker := time.NewTicker(100 * time.Millisecond)
+		defer ticker.Stop()
 		for {
 			select {
 			case <-s.stopChan:
-				// Clear the line (output to stderr)
 				fmt.Fprint(os.Stderr, "\r\033[K")
-				s.doneChan <- true
 				return
-			default:
+			case <-spinnerContext.Done():
+				fmt.Fprint(os.Stderr, "\r\033[K")
+				return
+			case <-ticker.C:
 				frame := s.frames[i%len(s.frames)]
 				if colorEnabled {
 					fmt.Fprintf(os.Stderr, "\r%s %s%s%s", frame, ColorCyan, s.message, ColorReset)
 				} else {
 					fmt.Fprintf(os.Stderr, "\r%s %s", frame, s.message)
 				}
-				time.Sleep(100 * time.Millisecond)
 				i++
 			}
 		}
 	}()
+}
+
+func (s *Spinner) stop() {
+	s.stopOnce.Do(func() {
+		close(s.stopChan)
+	})
 }
 
 // Stop stops the spinner and prints a completion message
@@ -97,8 +117,7 @@ func (s *Spinner) Stop() {
 	if s == nil {
 		return
 	}
-
-	s.stopChan <- true
+	s.stop()
 	<-s.doneChan
 }
 
@@ -107,7 +126,7 @@ func (s *Spinner) StopWithError(message string) {
 		return
 	}
 
-	s.stopChan <- true
+	s.stop()
 	<-s.doneChan
 	if message != "" {
 		if colorEnabled {

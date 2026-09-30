@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"os"
 	"strings"
@@ -224,6 +225,12 @@ func TestDescribeError(t *testing.T) {
 			err:      errors.New("network error"),
 			wantCode: exitError,
 			wantMsg:  "fig: network error",
+		},
+		{
+			name:     "cancelled",
+			err:      handleAPIError(context.Canceled, "Failed to fetch file"),
+			wantCode: exitCancel,
+			wantMsg:  "fig: cancelled",
 		},
 	}
 
