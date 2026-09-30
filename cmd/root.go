@@ -73,15 +73,8 @@ LEARN MORE
 		utils.CloseOutputFile()
 	},
 	Run: func(cmd *cobra.Command, args []string) {
-		// Check for --version flag
-		if versionFlag, err := cmd.Flags().GetBool("version"); err == nil && versionFlag {
-			cmd.Println(getVersion())
-			return
-		}
-		// Show help if no arguments provided
 		cmd.Help()
 	},
-	Version: getVersion(),
 }
 
 func Execute() {
@@ -91,26 +84,14 @@ func Execute() {
 	}
 }
 
-var rootVersion = "dev"
-
-// SetRootVersion sets the version for the root command (called from version.go)
-func SetRootVersion(v string) {
-	rootVersion = v
-}
-
-func getVersion() string {
-	return rootVersion
-}
-
 func init() {
+	rootCmd.Version = formatVersion()
+	rootCmd.SetVersionTemplate("{{.Version}}\n")
+
 	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "Disable color output")
 	rootCmd.PersistentFlags().BoolVar(&noSpinner, "no-spinner", false, "Disable loading animations")
 	rootCmd.PersistentFlags().StringVarP(&outputFile, "output", "o", "", "Save output to a file")
 	rootCmd.PersistentFlags().BoolVar(&debug, "debug", false, "Enable debug logging")
-
-	// Add --version flag
-	rootCmd.Flags().BoolP("version", "V", false, "Print version information")
-	rootCmd.SetVersionTemplate("{{.Version}}\n")
 
 	// Enable completion
 	rootCmd.CompletionOptions.DisableDefaultCmd = false
