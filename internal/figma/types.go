@@ -78,41 +78,6 @@ type FileResponse struct {
 	Branches      []*Branch             `json:"branches,omitempty"`
 }
 
-// AllNodes returns all nodes in the document tree (depth-first traversal)
-func (f *FileResponse) AllNodes() []*Node {
-	if f == nil || f.Document == nil {
-		return nil
-	}
-
-	var nodes []*Node
-	var walk func(*Node)
-	walk = func(n *Node) {
-		if n == nil {
-			return
-		}
-		nodes = append(nodes, n)
-		if n.Children != nil {
-			for _, child := range n.Children {
-				walk(child)
-			}
-		}
-	}
-	walk(f.Document)
-	return nodes
-}
-
-// FindNodesByType filters nodes by type and returns matching nodes
-func (f *FileResponse) FindNodesByType(nodeType string) []*Node {
-	allNodes := f.AllNodes()
-	var filtered []*Node
-	for _, node := range allNodes {
-		if node.Type == nodeType {
-			filtered = append(filtered, node)
-		}
-	}
-	return filtered
-}
-
 // FileMetaResponse represents file metadata only (wrapper)
 type FileMetaResponse struct {
 	File *FileMeta `json:"file"`
@@ -312,43 +277,6 @@ type VariablesResponse struct {
 type VariablesMeta struct {
 	VariableCollections map[string]*VariableCollection `json:"variableCollections,omitempty"`
 	Variables           map[string]*Variable           `json:"variables,omitempty"`
-}
-
-// VariablesRequest represents a request to create/update/delete variables
-type VariablesRequest struct {
-	VariableCollections []*VariableCollectionAction `json:"variableCollections,omitempty"`
-	VariableModes       []*VariableModeAction       `json:"variableModes,omitempty"`
-	Variables           []*VariableAction           `json:"variables,omitempty"`
-	VariableModeValues  []*VariableModeValueAction  `json:"variableModeValues,omitempty"`
-}
-
-// VariableCollectionAction represents an action on a variable collection
-type VariableCollectionAction struct {
-	Action string              `json:"action"` // CREATE, UPDATE, DELETE
-	ID     string              `json:"id,omitempty"`
-	Data   *VariableCollection `json:"data,omitempty"`
-}
-
-// VariableModeAction represents an action on a variable mode
-type VariableModeAction struct {
-	Action string        `json:"action"`
-	ID     string        `json:"id,omitempty"`
-	Data   *VariableMode `json:"data,omitempty"`
-}
-
-// VariableAction represents an action on a variable
-type VariableAction struct {
-	Action string    `json:"action"`
-	ID     string    `json:"id,omitempty"`
-	Data   *Variable `json:"data,omitempty"`
-}
-
-// VariableModeValueAction represents setting a variable value for a mode
-type VariableModeValueAction struct {
-	Action     string      `json:"action"` // SET, REMOVE_OVERRIDE
-	VariableID string      `json:"variableId"`
-	ModeID     string      `json:"modeId"`
-	Value      interface{} `json:"value,omitempty"`
 }
 
 // LibraryAnalyticsActionsResponse represents actions analytics response

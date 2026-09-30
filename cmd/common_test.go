@@ -7,64 +7,7 @@ import (
 	"testing"
 
 	"github.com/takashimokobe/figma-cli-go/internal/utils"
-
-	"github.com/spf13/cobra"
 )
-
-func TestGetJSONFlag(t *testing.T) {
-	tests := []struct {
-		name      string
-		setupCmd  func() *cobra.Command
-		want      bool
-		wantError bool
-	}{
-		{
-			name: "flag exists and is false",
-			setupCmd: func() *cobra.Command {
-				cmd := &cobra.Command{}
-				cmd.Flags().Bool("json", false, "Output as JSON")
-				return cmd
-			},
-			want:      false,
-			wantError: false,
-		},
-		{
-			name: "flag exists and is true",
-			setupCmd: func() *cobra.Command {
-				cmd := &cobra.Command{}
-				cmd.Flags().Bool("json", false, "Output as JSON")
-				cmd.Flags().Set("json", "true")
-				return cmd
-			},
-			want:      true,
-			wantError: false,
-		},
-		{
-			name: "flag doesn't exist",
-			setupCmd: func() *cobra.Command {
-				cmd := &cobra.Command{}
-				// Don't add json flag
-				return cmd
-			},
-			want:      false,
-			wantError: true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cmd := tt.setupCmd()
-			got, err := getJSONFlag(cmd)
-			if (err != nil) != tt.wantError {
-				t.Errorf("getJSONFlag() error = %v, wantError %v", err, tt.wantError)
-				return
-			}
-			if got != tt.want {
-				t.Errorf("getJSONFlag() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
 
 func TestOutputJSON(t *testing.T) {
 	tests := []struct {

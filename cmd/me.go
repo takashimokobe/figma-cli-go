@@ -29,10 +29,6 @@ var meCmd = &cobra.Command{
 			return handleAPIError(err, "Failed to fetch user information")
 		}
 
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
 			return outputJSON(user)
 		}
@@ -54,6 +50,6 @@ var meCmd = &cobra.Command{
 }
 
 func init() {
-	meCmd.Flags().Bool("json", false, "Output as JSON")
+	addJSONFlag(meCmd)
 	rootCmd.AddCommand(meCmd)
 }

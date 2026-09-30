@@ -14,12 +14,8 @@ func TestConfigSaveAndLoad(t *testing.T) {
 	os.Setenv("HOME", tmpDir)
 	defer os.Setenv("HOME", originalHome)
 
-	// Clear cache before test
-	ClearCache()
-
 	apiKey := "test_api_key_12345"
 
-	// Test Save
 	err := Save(apiKey)
 	if err != nil {
 		t.Fatalf("Save() failed: %v", err)
@@ -45,14 +41,13 @@ func TestConfigSaveAndLoad(t *testing.T) {
 		t.Errorf("Load() returned APIKey = %q, want %q", config.APIKey, apiKey)
 	}
 
-	// Test cache - second load should use cache
 	config2, err := Load()
 	if err != nil {
 		t.Fatalf("Second Load() failed: %v", err)
 	}
 
 	if config2.APIKey != apiKey {
-		t.Errorf("Cached Load() returned APIKey = %q, want %q", config2.APIKey, apiKey)
+		t.Errorf("Second Load() returned APIKey = %q, want %q", config2.APIKey, apiKey)
 	}
 }
 
@@ -64,9 +59,6 @@ func TestConfigLoadNotFound(t *testing.T) {
 	// Override HOME for this test
 	os.Setenv("HOME", tmpDir)
 	defer os.Setenv("HOME", originalHome)
-
-	// Clear cache before test
-	ClearCache()
 
 	// Try to load non-existent config
 	_, err := Load()
@@ -83,9 +75,6 @@ func TestConfigRemove(t *testing.T) {
 	// Override HOME for this test
 	os.Setenv("HOME", tmpDir)
 	defer os.Setenv("HOME", originalHome)
-
-	// Clear cache before test
-	ClearCache()
 
 	apiKey := "test_api_key_12345"
 
@@ -126,9 +115,6 @@ func TestConfigExists(t *testing.T) {
 	// Override HOME for this test
 	os.Setenv("HOME", tmpDir)
 	defer os.Setenv("HOME", originalHome)
-
-	// Clear cache before test
-	ClearCache()
 
 	// Should not exist initially
 	if Exists() {

@@ -88,7 +88,6 @@ func (s *Spinner) Start() {
 // Stop stops the spinner and prints a completion message
 func (s *Spinner) Stop() {
 	if s == nil {
-		// Output to stderr when spinners are disabled
 		return
 	}
 
@@ -96,28 +95,6 @@ func (s *Spinner) Stop() {
 	<-s.doneChan
 }
 
-// StopWithSuccess stops the spinner and prints a success message
-func (s *Spinner) StopWithSuccess(message string) {
-	if s == nil {
-		// Output to stderr when spinners are disabled
-		if message != "" {
-			fmt.Fprintln(os.Stderr, message)
-		}
-		return
-	}
-
-	s.stopChan <- true
-	<-s.doneChan
-	if message != "" {
-		if colorEnabled {
-			fmt.Fprintf(os.Stderr, "\r%s %s%s%s\n", "✓", ColorGreen, message, ColorReset)
-		} else {
-			fmt.Fprintf(os.Stderr, "\r✓ %s\n", message)
-		}
-	}
-}
-
-// StopWithError stops the spinner and prints an error message
 func (s *Spinner) StopWithError(message string) {
 	if s == nil {
 		// Output to stderr when spinners are disabled
