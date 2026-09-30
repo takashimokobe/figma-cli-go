@@ -86,10 +86,11 @@ EXAMPLES
 			}
 
 			count := 0
-			for nodeID, component := range file.Components {
+			for _, nodeID := range sortedKeys(file.Components) {
 				if imageLimit > 0 && count >= imageLimit {
 					break
 				}
+				component := file.Components[nodeID]
 				ids = append(ids, nodeID)
 				componentNames[nodeID] = component.Name
 				if component.Description != "" {
@@ -210,8 +211,8 @@ EXAMPLES
 				utils.KeyValue("Failed", fmt.Sprintf("%d", failed))
 				fmt.Fprintln(utils.GetOutputWriter())
 				utils.Section("Failed Downloads")
-				for name, reason := range failedItems {
-					utils.KeyValue(name, reason)
+				for _, name := range sortedKeys(failedItems) {
+					utils.KeyValue(name, failedItems[name])
 				}
 			}
 			fmt.Fprintln(utils.GetOutputWriter())
@@ -225,8 +226,8 @@ EXAMPLES
 		}
 
 		utils.TableHeader("Node ID", "Image URL")
-		for nodeID, imageURL := range allImages {
-			utils.TableRow(nodeID, imageURL)
+		for _, nodeID := range sortedKeys(allImages) {
+			utils.TableRow(nodeID, allImages[nodeID])
 		}
 		fmt.Fprintln(utils.GetOutputWriter())
 		return nil
@@ -397,7 +398,8 @@ func downloadImages(images map[string]string, dir string, format string, compone
 		Timeout: 30 * time.Second,
 	}
 
-	for nodeID, imageURL := range images {
+	for _, nodeID := range sortedKeys(images) {
+		imageURL := images[nodeID]
 		// Use component name if available, otherwise use node ID
 		var folders []string
 		var filename string

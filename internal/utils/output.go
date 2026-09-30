@@ -6,6 +6,7 @@ import (
 )
 
 var outputWriter io.Writer = os.Stdout
+var statusWriter io.Writer = os.Stderr
 var outputFile *os.File
 
 // SetOutputFile sets the output destination to a file

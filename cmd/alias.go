@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/takashimokobe/figma-cli-go/internal/config"
@@ -121,12 +120,7 @@ var aliasListCmd = &cobra.Command{
 			return nil
 		}
 
-		// Sort aliases by name for deterministic output
-		sortedNames := make([]string, 0, len(aliases))
-		for name := range aliases {
-			sortedNames = append(sortedNames, name)
-		}
-		sort.Strings(sortedNames)
+		sortedNames := sortedKeys(aliases)
 
 		utils.Header("ALIASES")
 		utils.TableHeader("Name", "File Key")

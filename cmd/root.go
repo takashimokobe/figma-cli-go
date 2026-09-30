@@ -44,29 +44,25 @@ LEARN MORE
   fig image ABC123XYZ --components
   fig variables local ABC123XYZ`,
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
-		// Initialize debug logging
 		utils.SetDebugEnabled(debug)
 		utils.Debug("Debug logging enabled")
 
-		// Initialize color and spinner settings
-		colorEnabled := !noColor && utils.CheckColorSupport()
-		utils.SetColorEnabled(colorEnabled)
-		utils.SetSpinnerEnabled(!noSpinner && colorEnabled)
-		utils.Debug("Color enabled: %v, Spinner enabled: %v", colorEnabled, !noSpinner && colorEnabled)
-
-		// Set output file if specified
 		if outputFile != "" {
 			utils.Debug("Setting output file: %s", outputFile)
 			if err := utils.SetOutputFile(outputFile); err != nil {
 				fmt.Fprintf(os.Stderr, "Error opening output file: %v\n", err)
 				os.Exit(1)
 			}
-			// Enable Markdown format for .md files
 			if strings.HasSuffix(strings.ToLower(outputFile), ".md") {
 				utils.SetMarkdownOutput(true)
 				utils.Debug("Markdown output enabled")
 			}
 		}
+
+		colorEnabled := !noColor && utils.CheckColorSupport()
+		utils.SetColorEnabled(colorEnabled)
+		utils.SetSpinnerEnabled(!noSpinner && utils.CheckSpinnerSupport())
+		utils.Debug("Color enabled: %v, Spinner enabled: %v", colorEnabled, utils.IsSpinnerEnabled())
 	},
 	PersistentPostRun: func(cmd *cobra.Command, args []string) {
 		// Close output file if one was opened

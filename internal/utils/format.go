@@ -68,24 +68,24 @@ func KeyValue(key, value string) {
 	fmt.Fprintf(getWriter(), "  %s%s:%s %s\n", color(ColorDim), key, color(ColorReset), value)
 }
 
-// Success prints a success message
+// Success prints a success message to stderr
 func Success(message string) {
-	fmt.Fprintf(getWriter(), "%s✓%s %s\n", color(ColorGreen), color(ColorReset), message)
+	fmt.Fprintf(statusWriter, "%s✓%s %s\n", color(ColorGreen), color(ColorReset), message)
 }
 
-// Error prints an error message
+// Error prints an error message to stderr
 func Error(message string) {
-	fmt.Fprintf(getWriter(), "%s✗%s %s\n", color(ColorRed), color(ColorReset), message)
+	fmt.Fprintf(statusWriter, "%s✗%s %s\n", color(ColorRed), color(ColorReset), message)
 }
 
-// Info prints an info message
+// Info prints an info message to stderr
 func Info(message string) {
-	fmt.Fprintf(getWriter(), "%sℹ%s %s\n", color(ColorBlue), color(ColorReset), message)
+	fmt.Fprintf(statusWriter, "%sℹ%s %s\n", color(ColorBlue), color(ColorReset), message)
 }
 
-// Warning prints a warning message
+// Warning prints a warning message to stderr
 func Warning(message string) {
-	fmt.Fprintf(getWriter(), "%s⚠%s %s\n", color(ColorYellow), color(ColorReset), message)
+	fmt.Fprintf(statusWriter, "%s⚠%s %s\n", color(ColorYellow), color(ColorReset), message)
 }
 
 // Divider prints a visual divider
@@ -246,5 +246,5 @@ func TableRow(values ...string) {
 
 // EmptyState prints a message when there's no data
 func EmptyState(message string) {
-	fmt.Fprintf(getWriter(), "%s%s%s\n", color(ColorDim), message, color(ColorReset))
+	fmt.Fprintf(statusWriter, "%s%s%s\n", color(ColorDim), message, color(ColorReset))
 }

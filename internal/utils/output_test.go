@@ -194,7 +194,6 @@ func TestOutputFileWithFormatting(t *testing.T) {
 
 	CloseOutputFile()
 
-	// Read and verify
 	data, err := os.ReadFile(testFile)
 	if err != nil {
 		t.Fatalf("Failed to read file: %v", err)
@@ -207,7 +206,7 @@ func TestOutputFileWithFormatting(t *testing.T) {
 	if !strings.Contains(content, "Key") || !strings.Contains(content, "Value") {
 		t.Error("Output file should contain key-value pair")
 	}
-	if !strings.Contains(content, "Done") {
-		t.Error("Output file should contain success message")
+	if strings.Contains(content, "Done") {
+		t.Error("Status messages should not be written to the output file")
 	}
 }
