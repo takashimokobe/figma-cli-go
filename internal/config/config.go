@@ -2,10 +2,13 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 )
+
+var ErrNotAuthenticated = errors.New("not authenticated")
 
 type Config struct {
 	APIKey string `json:"api_key"`
@@ -29,7 +32,7 @@ func Load() (*Config, error) {
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("config file not found. Run 'fig auth' to set your API key")
+			return nil, ErrNotAuthenticated
 		}
 		return nil, fmt.Errorf("failed to read config file: %w", err)
 	}
@@ -40,7 +43,7 @@ func Load() (*Config, error) {
 	}
 
 	if config.APIKey == "" {
-		return nil, fmt.Errorf("API key not set. Run 'fig auth' to set your API key")
+		return nil, ErrNotAuthenticated
 	}
 
 	return &config, nil

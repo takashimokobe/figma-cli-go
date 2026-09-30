@@ -317,7 +317,7 @@ var analyticsComponentActionsCmd = &cobra.Command{
   fig analytics component-actions ABC123XYZ --group-by team
   fig analytics component-actions ABC123XYZ --start-date 2024-01-01 --end-date 2024-12-31
   fig analytics component-actions ABC123XYZ --json`,
-	Args: cobra.ExactArgs(1),
+	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runAnalyticsActionsCommand(cmd, args, analyticsConfig{
 			analyticsType:     "component",
@@ -337,7 +337,7 @@ var analyticsComponentUsagesCmd = &cobra.Command{
 	Example: `  fig analytics component-usages ABC123XYZ
   fig analytics component-usages ABC123XYZ --group-by file
   fig analytics component-usages ABC123XYZ --json`,
-	Args: cobra.ExactArgs(1),
+	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runAnalyticsUsagesCommand(cmd, args, analyticsConfig{
 			analyticsType:  "component",
@@ -357,7 +357,7 @@ var analyticsStyleActionsCmd = &cobra.Command{
   fig analytics style-actions ABC123XYZ --group-by team
   fig analytics style-actions ABC123XYZ --start-date 2024-01-01 --end-date 2024-12-31
   fig analytics style-actions ABC123XYZ --json`,
-	Args: cobra.ExactArgs(1),
+	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runAnalyticsActionsCommand(cmd, args, analyticsConfig{
 			analyticsType:     "style",
@@ -377,7 +377,7 @@ var analyticsStyleUsagesCmd = &cobra.Command{
 	Example: `  fig analytics style-usages ABC123XYZ
   fig analytics style-usages ABC123XYZ --group-by file
   fig analytics style-usages ABC123XYZ --json`,
-	Args: cobra.ExactArgs(1),
+	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runAnalyticsUsagesCommand(cmd, args, analyticsConfig{
 			analyticsType:  "style",
@@ -397,7 +397,7 @@ var analyticsVariableActionsCmd = &cobra.Command{
   fig analytics variable-actions ABC123XYZ --group-by team
   fig analytics variable-actions ABC123XYZ --start-date 2024-01-01 --end-date 2024-12-31
   fig analytics variable-actions ABC123XYZ --json`,
-	Args: cobra.ExactArgs(1),
+	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runAnalyticsActionsCommand(cmd, args, analyticsConfig{
 			analyticsType:     "variable",
@@ -417,7 +417,7 @@ var analyticsVariableUsagesCmd = &cobra.Command{
 	Example: `  fig analytics variable-usages ABC123XYZ
   fig analytics variable-usages ABC123XYZ --group-by file
   fig analytics variable-usages ABC123XYZ --json`,
-	Args: cobra.ExactArgs(1),
+	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		return runAnalyticsUsagesCommand(cmd, args, analyticsConfig{
 			analyticsType:  "variable",

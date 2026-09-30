@@ -21,7 +21,7 @@ var projectsListCmd = &cobra.Command{
 	Use:   "list [team-id]",
 	Short: "List projects in a team",
 	Long:  "List all projects in a Figma team",
-	Args:  cobra.ExactArgs(1),
+	Args:  exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		teamID := args[0]
 		if teamID == "" {
@@ -66,7 +66,7 @@ var projectsFilesCmd = &cobra.Command{
 	Use:   "files [project-id]",
 	Short: "List files in a project",
 	Long:  "List all files in a Figma project",
-	Args:  cobra.ExactArgs(1),
+	Args:  exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		projectID := args[0]
 		if projectID == "" {

@@ -40,7 +40,7 @@ var aliasSetCmd = &cobra.Command{
 	Example: `  fig alias set mydesign ABC123XYZ
   fig alias set homepage https://www.figma.com/design/ABC123XYZ/My-Design
   fig file get @mydesign`,
-	Args: cobra.ExactArgs(2),
+	Args: exactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name := strings.TrimSpace(args[0])
 		fileKeyOrURL := strings.TrimSpace(args[1])
@@ -81,7 +81,7 @@ var aliasSetCmd = &cobra.Command{
 var aliasGetCmd = &cobra.Command{
 	Use:   "get [name]",
 	Short: "Get the file key for an alias",
-	Args:  cobra.ExactArgs(1),
+	Args:  exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name := args[0]
 
@@ -142,7 +142,7 @@ var aliasDeleteCmd = &cobra.Command{
 	Use:     "delete [name]",
 	Short:   "Delete an alias",
 	Aliases: []string{"rm", "remove"},
-	Args:    cobra.ExactArgs(1),
+	Args:    exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		name := args[0]
 

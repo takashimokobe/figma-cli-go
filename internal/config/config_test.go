@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -64,6 +65,9 @@ func TestConfigLoadNotFound(t *testing.T) {
 	_, err := Load()
 	if err == nil {
 		t.Error("Load() should fail when config file doesn't exist")
+	}
+	if !errors.Is(err, ErrNotAuthenticated) {
+		t.Errorf("Load() error = %v, want ErrNotAuthenticated", err)
 	}
 }
 

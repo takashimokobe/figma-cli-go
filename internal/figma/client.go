@@ -14,12 +14,37 @@ import (
 )
 
 const (
-	baseURL        = "https://api.figma.com/v1"
 	userAgent      = "fig/1.0"
 	defaultTimeout = 30 * time.Second
 	maxRetries     = 3
 	baseDelay      = 1 * time.Second
 )
+
+var apiBaseURL = "https://api.figma.com/v1"
+
+type APIError struct {
+	Status  int
+	Message string
+}
+
+func (e *APIError) Error() string {
+	if e.Message == "" {
+		return fmt.Sprintf("API error (status: %d)", e.Status)
+	}
+	return fmt.Sprintf("API error: %s (status: %d)", e.Message, e.Status)
+}
+
+func apiErrorFromBody(status int, body []byte) error {
+	var errResp ErrorResponse
+	if err := json.Unmarshal(body, &errResp); err == nil && errResp.Err != "" {
+		return &APIError{Status: status, Message: errResp.Err}
+	}
+	msg := strings.TrimSpace(string(body))
+	if len(msg) > 200 {
+		msg = msg[:200] + "..."
+	}
+	return &APIError{Status: status, Message: msg}
+}
 
 type Client struct {
 	apiKey     string
@@ -65,7 +90,7 @@ func (c *Client) doRequestWithRetry(method, endpoint string, body interface{}, a
 		reqBody = bytes.NewBuffer(jsonData)
 	}
 
-	req, err := http.NewRequest(method, baseURL+endpoint, reqBody)
+	req, err := http.NewRequest(method, apiBaseURL+endpoint, reqBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -76,7 +101,7 @@ func (c *Client) doRequestWithRetry(method, endpoint string, body interface{}, a
 		req.Header.Set("Content-Type", "application/json")
 	}
 
-	utils.Debug("Making %s request to %s%s (attempt %d)", method, baseURL, endpoint, attempt+1)
+	utils.Debug("Making %s request to %s%s (attempt %d)", method, apiBaseURL, endpoint, attempt+1)
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		utils.Debug("Request failed: %v", err)
@@ -114,44 +139,23 @@ func (c *Client) doRequestWithRetry(method, endpoint string, body interface{}, a
 		// Max retries reached
 		retryAfter := resp.Header.Get("Retry-After")
 		if retryAfter != "" {
-			return nil, fmt.Errorf("rate limited: retry after %s seconds (max retries exceeded)", retryAfter)
+			return nil, &APIError{Status: 429, Message: fmt.Sprintf("rate limited: retry after %s seconds", retryAfter)}
 		}
-		return nil, fmt.Errorf("rate limited: too many requests (max retries exceeded)")
+		return nil, &APIError{Status: 429, Message: "rate limited: too many requests"}
 	}
 
-	// Handle 5xx server errors with retry
 	if resp.StatusCode >= 500 && resp.StatusCode < 600 {
 		if attempt < maxRetries {
-			// Exponential backoff: 1s, 2s, 4s
 			delay := baseDelay * time.Duration(1<<uint(attempt))
 			utils.Debug("Server error (%d), retrying after %v (attempt %d/%d)", resp.StatusCode, delay, attempt+1, maxRetries)
 			time.Sleep(delay)
 			return c.doRequestWithRetry(method, endpoint, body, attempt+1)
 		}
-		// Max retries reached, return error
-		var errResp ErrorResponse
-		if err := json.Unmarshal(respBody, &errResp); err == nil && errResp.Err != "" {
-			return nil, fmt.Errorf("API error: %s (status: %d, max retries exceeded)", errResp.Err, resp.StatusCode)
-		}
-		errorMsg := strings.TrimSpace(string(respBody))
-		if len(errorMsg) > 200 {
-			errorMsg = errorMsg[:200] + "..."
-		}
-		return nil, fmt.Errorf("API error (status: %d, max retries exceeded): %s", resp.StatusCode, errorMsg)
+		return nil, apiErrorFromBody(resp.StatusCode, respBody)
 	}
 
-	// Handle other error status codes (4xx, etc.) - don't retry
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		var errResp ErrorResponse
-		if err := json.Unmarshal(respBody, &errResp); err == nil && errResp.Err != "" {
-			return nil, fmt.Errorf("API error: %s (status: %d)", errResp.Err, resp.StatusCode)
-		}
-		// Try to extract error message from response
-		errorMsg := strings.TrimSpace(string(respBody))
-		if len(errorMsg) > 200 {
-			errorMsg = errorMsg[:200] + "..."
-		}
-		return nil, fmt.Errorf("API error (status: %d): %s", resp.StatusCode, errorMsg)
+		return nil, apiErrorFromBody(resp.StatusCode, respBody)
 	}
 
 	return respBody, nil
