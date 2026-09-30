@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/signal"
 	"strings"
 
 	"github.com/takashimokobe/figma-cli-go/internal/utils"
@@ -79,7 +81,11 @@ LEARN MORE
 }
 
 func Execute() {
-	if err := rootCmd.Execute(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	utils.SetSpinnerContext(ctx)
+
+	if err := rootCmd.ExecuteContext(ctx); err != nil {
 		code, msg := describeError(err)
 		fmt.Fprintln(os.Stderr, msg)
 		os.Exit(code)

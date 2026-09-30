@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -177,15 +179,10 @@ EXAMPLES
 			return handleAPIError(err, fmt.Sprintf("Failed to export images from file: %s", fileKey))
 		}
 
-		if jsonOutput {
-			response := &figma.ImageResponse{
-				Images: allImages,
-				Error:  hasError,
+		if len(allImages) == 0 && imageDir == "" {
+			if jsonOutput {
+				return outputJSON(&figma.ImageResponse{Images: allImages, Error: hasError})
 			}
-			return outputJSON(response)
-		}
-
-		if len(allImages) == 0 {
 			utils.Header("EXPORTED IMAGES")
 			if hasError {
 				utils.Warning("Some images failed to export")
@@ -199,9 +196,24 @@ EXAMPLES
 			if format == "" {
 				format = "svg"
 			}
-			downloaded, failed, failedItems, err := downloadImages(allImages, imageDir, format, componentNames, componentDescriptions, parentContainers)
+			results, err := downloadImages(commandContext(), allImages, imageDir, format, componentNames, componentDescriptions, parentContainers)
 			if err != nil {
-				return fmt.Errorf("failed to download images: %w", err)
+				return err
+			}
+
+			if jsonOutput {
+				return outputJSON(results)
+			}
+
+			downloaded, failed := 0, 0
+			failedItems := make(map[string]string)
+			for _, r := range results {
+				if r.Error != "" {
+					failed++
+					failedItems[r.Name] = r.Error
+				} else {
+					downloaded++
+				}
 			}
 
 			utils.Header("DOWNLOADED IMAGES")
@@ -217,6 +229,13 @@ EXAMPLES
 			}
 			fmt.Fprintln(utils.GetOutputWriter())
 			return nil
+		}
+
+		if jsonOutput {
+			return outputJSON(&figma.ImageResponse{
+				Images: allImages,
+				Error:  hasError,
+			})
 		}
 
 		utils.Header("EXPORTED IMAGES")
@@ -380,27 +399,36 @@ func formatComponentPath(name string, format string, parentContainerPath string)
 	return folders, filename
 }
 
-// downloadImages downloads images from URLs to the specified directory
-// Returns downloaded count, failed count, map of failed items with reasons, and error
-func downloadImages(images map[string]string, dir string, format string, componentNames map[string]string, componentDescriptions map[string]string, parentContainers map[string]string) (downloaded int, failed int, failedItems map[string]string, err error) {
-	failedItems = make(map[string]string)
+const downloadWorkers = 8
 
-	// Create directory if it doesn't exist
+type imageDownloadResult struct {
+	NodeID string `json:"nodeId"`
+	Name   string `json:"name"`
+	Path   string `json:"path,omitempty"`
+	URL    string `json:"url,omitempty"`
+	Error  string `json:"error,omitempty"`
+}
+
+type imageDownloadJob struct {
+	index       int
+	nodeID      string
+	imageURL    string
+	displayName string
+	targetPath  string
+	description string
+}
+
+func downloadImages(ctx context.Context, images map[string]string, dir string, format string, componentNames map[string]string, componentDescriptions map[string]string, parentContainers map[string]string) ([]imageDownloadResult, error) {
 	if err := os.MkdirAll(dir, 0755); err != nil {
-		return 0, 0, nil, fmt.Errorf("failed to create directory: %w", err)
+		return nil, fmt.Errorf("failed to create directory: %w", err)
 	}
 
-	// Ensure format has no leading dot
 	format = strings.TrimPrefix(format, ".")
+	keys := sortedKeys(images)
+	jobs := make([]imageDownloadJob, 0, len(keys))
 
-	// Create HTTP client with timeout
-	client := &http.Client{
-		Timeout: 30 * time.Second,
-	}
-
-	for _, nodeID := range sortedKeys(images) {
+	for i, nodeID := range keys {
 		imageURL := images[nodeID]
-		// Use component name if available, otherwise use node ID
 		var folders []string
 		var filename string
 		var targetDir string
@@ -417,84 +445,138 @@ func downloadImages(images map[string]string, dir string, format string, compone
 				targetDir = dir
 			}
 		} else {
-			// Fallback to sanitized node ID (no folder structure)
 			displayName = nodeID
 			safeNodeID := strings.ReplaceAll(nodeID, ":", "-")
 			filename = fmt.Sprintf("%s.%s", safeNodeID, format)
 			targetDir = dir
 		}
 
-		// Create folder if needed
-		if err := os.MkdirAll(targetDir, 0755); err != nil {
-			failed++
-			failedItems[displayName] = fmt.Sprintf("failed to create directory: %v", err)
-			continue
-		}
-
-		filepath := filepath.Join(targetDir, filename)
-
-		// Download image
-		resp, err := client.Get(imageURL)
-		if err != nil {
-			failed++
-			failedItems[displayName] = fmt.Sprintf("download failed: %v", err)
-			continue
-		}
-
-		if resp.StatusCode != http.StatusOK {
-			resp.Body.Close() // Close immediately on error
-			failed++
-			failedItems[displayName] = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, resp.Status)
-			continue
-		}
-
-		// Read response body immediately and close
-		bodyBytes, err := io.ReadAll(resp.Body)
-		resp.Body.Close() // Close immediately after reading
-		if err != nil {
-			failed++
-			failedItems[displayName] = fmt.Sprintf("failed to read response: %v", err)
-			continue
-		}
-
-		// Create file
-		out, err := os.Create(filepath)
-		if err != nil {
-			failed++
-			failedItems[displayName] = fmt.Sprintf("failed to create file: %v", err)
-			continue
-		}
-
-		// For SVG files, inject description metadata if available
-		if format == "svg" {
-			description := componentDescriptions[nodeID]
-			if description != "" {
-				bodyBytes = injectSVGDescription(bodyBytes, description)
-			}
-		}
-
-		// Write to file
-		_, err = out.Write(bodyBytes)
-		if err != nil {
-			out.Close()
-			failed++
-			failedItems[displayName] = fmt.Sprintf("failed to write file: %v", err)
-			if removeErr := os.Remove(filepath); removeErr != nil {
-				utils.Debug("Failed to remove partial file %s: %v", filepath, removeErr)
-			}
-			continue
-		}
-
-		// Close file and check for errors
-		if err := out.Close(); err != nil {
-			failed++
-			failedItems[displayName] = fmt.Sprintf("failed to close file: %v", err)
-			continue
-		}
-		downloaded++
+		jobs = append(jobs, imageDownloadJob{
+			index:       i,
+			nodeID:      nodeID,
+			imageURL:    imageURL,
+			displayName: displayName,
+			targetPath:  filepath.Join(targetDir, filename),
+			description: componentDescriptions[nodeID],
+		})
 	}
 
-	return downloaded, failed, failedItems, nil
+	results := make([]imageDownloadResult, len(jobs))
+	if len(jobs) == 0 {
+		return results, nil
+	}
+
+	client := &http.Client{Timeout: 30 * time.Second}
+	jobCh := make(chan imageDownloadJob)
+	var wg sync.WaitGroup
+	var progressMu sync.Mutex
+	completed := 0
+	showProgress := utils.CheckSpinnerSupport()
+
+	workerCount := downloadWorkers
+	if len(jobs) < workerCount {
+		workerCount = len(jobs)
+	}
+
+	for i := 0; i < workerCount; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for job := range jobCh {
+				results[job.index] = downloadOneImage(ctx, client, job, format)
+				if showProgress {
+					progressMu.Lock()
+					completed++
+					fmt.Fprintf(os.Stderr, "\rDownloaded %d/%d", completed, len(jobs))
+					progressMu.Unlock()
+				}
+			}
+		}()
+	}
+
+	for _, job := range jobs {
+		select {
+		case <-ctx.Done():
+			close(jobCh)
+			wg.Wait()
+			if showProgress {
+				fmt.Fprint(os.Stderr, "\r\033[K")
+			}
+			return results, ctx.Err()
+		case jobCh <- job:
+		}
+	}
+	close(jobCh)
+	wg.Wait()
+	if showProgress {
+		fmt.Fprint(os.Stderr, "\r\033[K")
+		fmt.Fprintf(os.Stderr, "Downloaded %d/%d\n", len(jobs), len(jobs))
+	}
+
+	if err := ctx.Err(); err != nil {
+		return results, err
+	}
+	return results, nil
+}
+
+func downloadOneImage(ctx context.Context, client *http.Client, job imageDownloadJob, format string) imageDownloadResult {
+	result := imageDownloadResult{
+		NodeID: job.nodeID,
+		Name:   job.displayName,
+		URL:    job.imageURL,
+		Path:   job.targetPath,
+	}
+
+	if err := os.MkdirAll(filepath.Dir(job.targetPath), 0755); err != nil {
+		result.Error = fmt.Sprintf("failed to create directory: %v", err)
+		return result
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, job.imageURL, nil)
+	if err != nil {
+		result.Error = fmt.Sprintf("download failed: %v", err)
+		return result
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		result.Error = fmt.Sprintf("download failed: %v", err)
+		return result
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
+		result.Error = fmt.Sprintf("HTTP %d: %s", resp.StatusCode, resp.Status)
+		return result
+	}
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil {
+		result.Error = fmt.Sprintf("failed to read response: %v", err)
+		return result
+	}
+
+	if format == "svg" && job.description != "" {
+		bodyBytes = injectSVGDescription(bodyBytes, job.description)
+	}
+
+	out, err := os.Create(job.targetPath)
+	if err != nil {
+		result.Error = fmt.Sprintf("failed to create file: %v", err)
+		return result
+	}
+	if _, err = out.Write(bodyBytes); err != nil {
+		out.Close()
+		_ = os.Remove(job.targetPath)
+		result.Error = fmt.Sprintf("failed to write file: %v", err)
+		return result
+	}
+	if err := out.Close(); err != nil {
+		result.Error = fmt.Sprintf("failed to close file: %v", err)
+		return result
+	}
+	return result
 }
 
 // injectSVGDescription injects a description as metadata into an SVG file

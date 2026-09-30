@@ -48,7 +48,7 @@ The key is verified against the Figma API before it is saved.`,
 			return fmt.Errorf("invalid API key format: %w\n\nTip: API keys should start with 'figd_' and can be created at https://www.figma.com/settings", err)
 		}
 
-		user, err := figma.NewClient(token).GetMe()
+		user, err := figma.NewClient(token).WithContext(commandContext()).GetMe()
 		if err != nil {
 			return handleAPIError(err, "Failed to verify API key")
 		}
@@ -94,7 +94,7 @@ var authStatusCmd = &cobra.Command{
 		}
 		utils.Info("Use 'fig auth token' to print the full API key")
 
-		user, err := figma.NewClient(cfg.APIKey).GetMe()
+		user, err := figma.NewClient(cfg.APIKey).WithContext(commandContext()).GetMe()
 		if err != nil {
 			return handleAPIError(err, "Token is set but could not be verified")
 		}

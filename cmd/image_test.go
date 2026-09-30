@@ -1,6 +1,10 @@
 package cmd
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -435,5 +439,38 @@ func TestInjectSVGDescription(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestDownloadImages(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		w.Write([]byte(`<svg></svg>`))
+	}))
+	defer server.Close()
+
+	dir := t.TempDir()
+	images := map[string]string{
+		"2:1": server.URL + "/a",
+		"1:1": server.URL + "/b",
+	}
+	results, err := downloadImages(context.Background(), images, dir, "svg", map[string]string{"1:1": "Icon"}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 2 {
+		t.Fatalf("got %d results, want 2", len(results))
+	}
+	if results[0].NodeID != "1:1" || results[1].NodeID != "2:1" {
+		t.Fatalf("results not sorted by node id: %+v", results)
+	}
+	if results[0].Error != "" || results[1].Error != "" {
+		t.Fatalf("unexpected errors: %+v", results)
+	}
+	if _, err := os.Stat(results[0].Path); err != nil {
+		t.Fatalf("missing file %s: %v", results[0].Path, err)
+	}
+	if !strings.HasSuffix(results[0].Path, ".svg") {
+		t.Errorf("first file = %s, want .svg", results[0].Path)
 	}
 }
