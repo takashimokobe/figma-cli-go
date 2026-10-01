@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ const (
 	exitError         = 1
 	exitUsage         = 2
 	exitAuth          = 4
+	exitCancel        = 130
 	authLoginTip      = "Tip: run 'fig auth login' to set your API key"
 	fileKeyTip        = "Tip: verify the file key is correct, or create a shortcut with 'fig alias set'"
 	forbiddenTip      = "Tip: check that your API token has the required scopes. See https://www.figma.com/developers/api#access-tokens"
@@ -75,6 +77,13 @@ func exactValidArgs(n int) cobra.PositionalArgs {
 	}
 }
 
+func commandContext() context.Context {
+	if ctx := rootCmd.Context(); ctx != nil {
+		return ctx
+	}
+	return context.Background()
+}
+
 func getClient() (*figma.Client, error) {
 	utils.Debug("Loading config to create API client")
 	cfg, err := config.Load()
@@ -83,17 +92,17 @@ func getClient() (*figma.Client, error) {
 		return nil, err
 	}
 	utils.Debug("API client created successfully")
-	return figma.NewClient(cfg.APIKey), nil
+	return figma.NewClient(cfg.APIKey).WithContext(commandContext()), nil
 }
 
-func handleAPIError(err error, context string) error {
+func handleAPIError(err error, prefix string) error {
 	if err == nil {
 		return nil
 	}
-	if context == "" {
+	if prefix == "" {
 		return err
 	}
-	return fmt.Errorf("%s: %w", context, err)
+	return fmt.Errorf("%s: %w", prefix, err)
 }
 
 func validateFileKey(key string) error {
@@ -106,6 +115,10 @@ func validateFileKey(key string) error {
 func describeError(err error) (int, string) {
 	if err == nil {
 		return exitOK, ""
+	}
+
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return exitCancel, "fig: cancelled"
 	}
 
 	var uerr *usageError

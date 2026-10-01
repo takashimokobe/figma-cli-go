@@ -1,11 +1,13 @@
 package figma
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestNewClient(t *testing.T) {
@@ -307,6 +309,44 @@ func TestDoRequestUnauthorized(t *testing.T) {
 	}
 	if apiErr.Status != 401 {
 		t.Errorf("APIError.Status = %d, want 401", apiErr.Status)
+	}
+}
+
+func TestDoRequestCanceled(t *testing.T) {
+	started := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	orig := apiBaseURL
+	apiBaseURL = server.URL
+	t.Cleanup(func() { apiBaseURL = orig })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	client := NewClient("test-token").WithContext(ctx)
+	go func() {
+		<-started
+		cancel()
+	}()
+
+	_, err := client.doRequest("GET", "/me", nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("doRequest() error = %v, want context.Canceled", err)
+	}
+}
+
+func TestSleepContextCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	start := time.Now()
+	err := sleepContext(ctx, time.Second)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("sleepContext() error = %v, want context.Canceled", err)
+	}
+	if time.Since(start) > 200*time.Millisecond {
+		t.Fatal("sleepContext() did not return promptly after cancel")
 	}
 }
 

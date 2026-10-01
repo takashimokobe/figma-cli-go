@@ -2,6 +2,7 @@ package figma
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -49,11 +50,13 @@ func apiErrorFromBody(status int, body []byte) error {
 type Client struct {
 	apiKey     string
 	httpClient *http.Client
+	ctx        context.Context
 }
 
 func NewClient(apiKey string) *Client {
 	return &Client{
 		apiKey: apiKey,
+		ctx:    context.Background(),
 		httpClient: &http.Client{
 			Timeout: defaultTimeout,
 			Transport: &http.Transport{
@@ -63,6 +66,22 @@ func NewClient(apiKey string) *Client {
 			},
 		},
 	}
+}
+
+func (c *Client) WithContext(ctx context.Context) *Client {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	clone := *c
+	clone.ctx = ctx
+	return &clone
+}
+
+func (c *Client) context() context.Context {
+	if c.ctx == nil {
+		return context.Background()
+	}
+	return c.ctx
 }
 
 func queryString(params map[string]string) string {
@@ -90,7 +109,7 @@ func (c *Client) doRequestWithRetry(method, endpoint string, body interface{}, a
 		reqBody = bytes.NewBuffer(jsonData)
 	}
 
-	req, err := http.NewRequest(method, apiBaseURL+endpoint, reqBody)
+	req, err := http.NewRequestWithContext(c.context(), method, apiBaseURL+endpoint, reqBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -133,7 +152,9 @@ func (c *Client) doRequestWithRetry(method, endpoint string, body interface{}, a
 				delay = baseDelay * time.Duration(1<<uint(attempt))
 			}
 			utils.Debug("Rate limited (429), retrying after %v (attempt %d/%d)", delay, attempt+1, maxRetries)
-			time.Sleep(delay)
+			if err := sleepContext(c.context(), delay); err != nil {
+				return nil, err
+			}
 			return c.doRequestWithRetry(method, endpoint, body, attempt+1)
 		}
 		// Max retries reached
@@ -148,7 +169,9 @@ func (c *Client) doRequestWithRetry(method, endpoint string, body interface{}, a
 		if attempt < maxRetries {
 			delay := baseDelay * time.Duration(1<<uint(attempt))
 			utils.Debug("Server error (%d), retrying after %v (attempt %d/%d)", resp.StatusCode, delay, attempt+1, maxRetries)
-			time.Sleep(delay)
+			if err := sleepContext(c.context(), delay); err != nil {
+				return nil, err
+			}
 			return c.doRequestWithRetry(method, endpoint, body, attempt+1)
 		}
 		return nil, apiErrorFromBody(resp.StatusCode, respBody)
@@ -159,6 +182,17 @@ func (c *Client) doRequestWithRetry(method, endpoint string, body interface{}, a
 	}
 
 	return respBody, nil
+}
+
+func sleepContext(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
 }
 
 // GetFile retrieves full file content
