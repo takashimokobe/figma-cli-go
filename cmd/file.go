@@ -50,7 +50,7 @@ EXAMPLES
 	Example: `  fig file get ABC123XYZ
   fig file get ABC123XYZ --components
   fig file get ABC123XYZ --json`,
-	Args: cobra.ExactArgs(1),
+	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {
@@ -310,7 +310,7 @@ EXAMPLES
   # Get metadata as JSON
   fig file meta ABC123XYZ --json`,
 	Example: `  fig file meta ABC123XYZ`,
-	Args:    cobra.ExactArgs(1),
+	Args:    exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {
@@ -371,7 +371,7 @@ var fileNodesCmd = &cobra.Command{
 	Use:   "nodes [file-key]",
 	Short: "List or get specific nodes",
 	Long:  "List all nodes in a file, or retrieve specific nodes by their IDs",
-	Args:  cobra.ExactArgs(1),
+	Args:  exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {
@@ -542,7 +542,7 @@ EXAMPLES
   # Get versions as JSON
   fig file versions ABC123XYZ --json`,
 	Example: `  fig file versions ABC123XYZ`,
-	Args:    cobra.ExactArgs(1),
+	Args:    exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {

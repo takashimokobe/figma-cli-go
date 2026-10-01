@@ -72,6 +72,8 @@ LEARN MORE
 		// Close output file if one was opened
 		utils.CloseOutputFile()
 	},
+	SilenceUsage:  true,
+	SilenceErrors: true,
 	Run: func(cmd *cobra.Command, args []string) {
 		cmd.Help()
 	},
@@ -79,14 +81,18 @@ LEARN MORE
 
 func Execute() {
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintf(os.Stderr, "Oops. An error occurred while executing the actions: %v\n", err)
-		os.Exit(1)
+		code, msg := describeError(err)
+		fmt.Fprintln(os.Stderr, msg)
+		os.Exit(code)
 	}
 }
 
 func init() {
 	rootCmd.Version = formatVersion()
 	rootCmd.SetVersionTemplate("{{.Version}}\n")
+	rootCmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
+		return &usageError{cmd: cmd, err: err}
+	})
 
 	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false, "Disable color output")
 	rootCmd.PersistentFlags().BoolVar(&noSpinner, "no-spinner", false, "Disable loading animations")

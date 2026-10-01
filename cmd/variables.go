@@ -43,7 +43,7 @@ EXAMPLES
   # Export as JSON
   fig variables local ABC123XYZ --json`,
 	Example: `  fig variables local ABC123XYZ`,
-	Args:    cobra.ExactArgs(1),
+	Args:    exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {
@@ -156,7 +156,7 @@ EXAMPLES
   # Export as JSON
   fig variables published ABC123XYZ --json`,
 	Example: `  fig variables published ABC123XYZ`,
-	Args:    cobra.ExactArgs(1),
+	Args:    exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
 		if err := validateFileKey(fileKey); err != nil {
