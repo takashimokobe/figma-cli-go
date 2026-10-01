@@ -64,11 +64,6 @@ func Section(title string) {
 }
 
 // Label prints a formatted label-value pair
-func Label(label, value string) {
-	fmt.Fprintf(getWriter(), "%s%s:%s %s\n", color(ColorDim), label, color(ColorReset), value)
-}
-
-// KeyValue prints a key-value pair with consistent formatting
 func KeyValue(key, value string) {
 	fmt.Fprintf(getWriter(), "  %s%s:%s %s\n", color(ColorDim), key, color(ColorReset), value)
 }

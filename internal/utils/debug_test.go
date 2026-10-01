@@ -76,28 +76,6 @@ func TestDebugDisabled(t *testing.T) {
 	}
 }
 
-func TestDebugf(t *testing.T) {
-	// Capture stderr
-	originalStderr := os.Stderr
-	r, w, _ := os.Pipe()
-	os.Stderr = w
-
-	SetDebugEnabled(true)
-	Debugf("Test %s %d", "message", 42)
-
-	w.Close()
-	os.Stderr = originalStderr
-
-	// Read captured output
-	buf := make([]byte, 1024)
-	n, _ := r.Read(buf)
-	output := string(buf[:n])
-
-	if !strings.Contains(output, "Test message 42") {
-		t.Error("Debugf() should format and output message")
-	}
-}
-
 func TestDebugTimestamp(t *testing.T) {
 	// Capture stderr
 	originalStderr := os.Stderr

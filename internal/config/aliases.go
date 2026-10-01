@@ -5,18 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sync"
 )
 
 type Aliases struct {
 	Aliases map[string]string `json:"aliases"`
 }
-
-var (
-	aliasesCache     *Aliases
-	aliasesCacheLock sync.RWMutex
-	aliasesCachePath string
-)
 
 func getAliasesPath() (string, error) {
 	homeDir, err := os.UserHomeDir()
@@ -33,27 +26,10 @@ func LoadAliases() (*Aliases, error) {
 		return nil, err
 	}
 
-	// Check cache first
-	aliasesCacheLock.RLock()
-	if aliasesCache != nil && aliasesCachePath == aliasesPath {
-		cached := aliasesCache
-		aliasesCacheLock.RUnlock()
-		return cached, nil
-	}
-	aliasesCacheLock.RUnlock()
-
-	// Load from disk
 	data, err := os.ReadFile(aliasesPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			// Return empty aliases if file doesn't exist
-			empty := &Aliases{Aliases: make(map[string]string)}
-			// Cache empty aliases
-			aliasesCacheLock.Lock()
-			aliasesCache = empty
-			aliasesCachePath = aliasesPath
-			aliasesCacheLock.Unlock()
-			return empty, nil
+			return &Aliases{Aliases: make(map[string]string)}, nil
 		}
 		return nil, fmt.Errorf("failed to read aliases file: %w", err)
 	}
@@ -66,12 +42,6 @@ func LoadAliases() (*Aliases, error) {
 	if aliases.Aliases == nil {
 		aliases.Aliases = make(map[string]string)
 	}
-
-	// Update cache
-	aliasesCacheLock.Lock()
-	aliasesCache = &aliases
-	aliasesCachePath = aliasesPath
-	aliasesCacheLock.Unlock()
 
 	return &aliases, nil
 }
@@ -110,14 +80,7 @@ func SetAlias(name, url string) error {
 	}
 
 	aliases.Aliases[name] = url
-	err = SaveAliases(aliases)
-	if err == nil {
-		// Invalidate cache to force reload
-		aliasesCacheLock.Lock()
-		aliasesCache = nil
-		aliasesCacheLock.Unlock()
-	}
-	return err
+	return SaveAliases(aliases)
 }
 
 func GetAlias(name string) (string, bool) {
@@ -145,14 +108,7 @@ func DeleteAlias(name string) error {
 	}
 
 	delete(aliases.Aliases, name)
-	err = SaveAliases(aliases)
-	if err == nil {
-		// Invalidate cache to force reload
-		aliasesCacheLock.Lock()
-		aliasesCache = nil
-		aliasesCacheLock.Unlock()
-	}
-	return err
+	return SaveAliases(aliases)
 }
 
 func ListAliases() (map[string]string, error) {

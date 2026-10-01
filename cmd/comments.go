@@ -9,6 +9,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var (
+	commentsAsMD    bool
+	commentsMessage string
+	commentsNodeID  string
+	commentsX       float64
+	commentsY       float64
+)
+
 var commentsCmd = &cobra.Command{
 	Use:   "comments",
 	Short: "Manage comments on Figma files",
@@ -31,24 +39,16 @@ var commentsListCmd = &cobra.Command{
 			return handleAPIError(err, "Failed to initialize API client")
 		}
 
-		asMD, err := cmd.Flags().GetBool("as-md")
-		if err != nil {
-			return fmt.Errorf("failed to get as-md flag: %w", err)
-		}
 		var comments *figma.CommentsResponse
 		err = utils.WithSpinner("Fetching comments", func() error {
 			var err error
-			comments, err = client.ListComments(fileKey, asMD)
+			comments, err = client.ListComments(fileKey, commentsAsMD)
 			return err
 		})
 		if err != nil {
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch comments from file: %s", fileKey))
 		}
 
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
 			return outputJSON(comments)
 		}
@@ -94,11 +94,7 @@ var commentsAddCmd = &cobra.Command{
 			return err
 		}
 
-		message, err := cmd.Flags().GetString("message")
-		if err != nil {
-			return fmt.Errorf("failed to get message flag: %w", err)
-		}
-		if message == "" {
+		if commentsMessage == "" {
 			return fmt.Errorf("--message flag is required\n\nTip: Use 'fig comments add <key> --message \"Your comment here\"'")
 		}
 
@@ -108,33 +104,19 @@ var commentsAddCmd = &cobra.Command{
 		}
 
 		req := &figma.CreateCommentRequest{
-			Message: message,
+			Message: commentsMessage,
 		}
 
-		// Optional positioning
-		nodeID, err := cmd.Flags().GetString("node-id")
-		if err != nil {
-			return fmt.Errorf("failed to get node-id flag: %w", err)
-		}
-		x, err := cmd.Flags().GetFloat64("x")
-		if err != nil {
-			return fmt.Errorf("failed to get x flag: %w", err)
-		}
-		y, err := cmd.Flags().GetFloat64("y")
-		if err != nil {
-			return fmt.Errorf("failed to get y flag: %w", err)
-		}
-
-		if nodeID != "" || x != 0 || y != 0 {
+		if commentsNodeID != "" || commentsX != 0 || commentsY != 0 {
 			req.ClientMeta = &figma.ClientMeta{}
-			if nodeID != "" {
-				req.ClientMeta.NodeID = nodeID
+			if commentsNodeID != "" {
+				req.ClientMeta.NodeID = commentsNodeID
 			}
-			if x != 0 {
-				req.ClientMeta.X = x
+			if commentsX != 0 {
+				req.ClientMeta.X = commentsX
 			}
-			if y != 0 {
-				req.ClientMeta.Y = y
+			if commentsY != 0 {
+				req.ClientMeta.Y = commentsY
 			}
 		}
 
@@ -148,10 +130,6 @@ var commentsAddCmd = &cobra.Command{
 			return handleAPIError(err, fmt.Sprintf("Failed to create comment on file: %s", fileKey))
 		}
 
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
 			return outputJSON(comment)
 		}
@@ -202,14 +180,14 @@ var commentsDeleteCmd = &cobra.Command{
 }
 
 func init() {
-	commentsListCmd.Flags().Bool("as-md", false, "Return comments as markdown")
-	commentsListCmd.Flags().Bool("json", false, "Output as JSON")
+	commentsListCmd.Flags().BoolVar(&commentsAsMD, "as-md", false, "Return comments as markdown")
+	addJSONFlag(commentsListCmd)
 
-	commentsAddCmd.Flags().StringP("message", "m", "", "Comment message (required)")
-	commentsAddCmd.Flags().String("node-id", "", "Node ID to attach comment to")
-	commentsAddCmd.Flags().Float64("x", 0, "X coordinate for comment position")
-	commentsAddCmd.Flags().Float64("y", 0, "Y coordinate for comment position")
-	commentsAddCmd.Flags().Bool("json", false, "Output as JSON")
+	commentsAddCmd.Flags().StringVarP(&commentsMessage, "message", "m", "", "Comment message (required)")
+	commentsAddCmd.Flags().StringVar(&commentsNodeID, "node-id", "", "Node ID to attach comment to")
+	commentsAddCmd.Flags().Float64Var(&commentsX, "x", 0, "X coordinate for comment position")
+	commentsAddCmd.Flags().Float64Var(&commentsY, "y", 0, "Y coordinate for comment position")
+	addJSONFlag(commentsAddCmd)
 
 	commentsCmd.AddCommand(commentsListCmd)
 	commentsCmd.AddCommand(commentsAddCmd)

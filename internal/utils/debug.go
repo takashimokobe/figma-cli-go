@@ -27,8 +27,3 @@ func Debug(format string, args ...interface{}) {
 	message := fmt.Sprintf(format, args...)
 	fmt.Fprintf(os.Stderr, "[DEBUG %s] %s\n", timestamp, message)
 }
-
-// Debugf is an alias for Debug for consistency
-func Debugf(format string, args ...interface{}) {
-	Debug(format, args...)
-}

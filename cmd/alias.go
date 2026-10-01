@@ -45,18 +45,14 @@ var aliasSetCmd = &cobra.Command{
 		name := strings.TrimSpace(args[0])
 		fileKeyOrURL := strings.TrimSpace(args[1])
 
-		// Validate alias name is not empty
 		if name == "" {
 			return fmt.Errorf("alias name cannot be empty\n\nUsage: fig alias set <name> <file-key-or-url>")
 		}
 
-		// Detect if arguments are swapped (URL as name, short string as value)
 		if (strings.HasPrefix(name, "http://") || strings.HasPrefix(name, "https://")) &&
 			!strings.HasPrefix(fileKeyOrURL, "http://") && !strings.HasPrefix(fileKeyOrURL, "https://") {
-			// Arguments appear to be swapped - auto-correct
 			utils.Warning("Arguments appear swapped. Correcting: alias name should come first.")
 			name, fileKeyOrURL = fileKeyOrURL, name
-			name = strings.TrimSpace(name)
 		}
 
 		// Validate alias name (should be simple, no URLs)
@@ -94,10 +90,6 @@ var aliasGetCmd = &cobra.Command{
 			return fmt.Errorf("alias '%s' not found", name)
 		}
 
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
 			result := map[string]string{"name": name, "file_key": fileKey}
 			return outputJSON(result)
@@ -119,10 +111,6 @@ var aliasListCmd = &cobra.Command{
 			return fmt.Errorf("failed to list aliases: %w", err)
 		}
 
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
 			return outputJSON(aliases)
 		}
@@ -168,8 +156,8 @@ var aliasDeleteCmd = &cobra.Command{
 }
 
 func init() {
-	aliasGetCmd.Flags().Bool("json", false, "Output as JSON")
-	aliasListCmd.Flags().Bool("json", false, "Output as JSON")
+	addJSONFlag(aliasGetCmd)
+	addJSONFlag(aliasListCmd)
 
 	aliasCmd.AddCommand(aliasSetCmd)
 	aliasCmd.AddCommand(aliasGetCmd)

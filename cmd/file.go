@@ -11,6 +11,19 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var (
+	fileDepth      int
+	fileVersionID  string
+	fileGeometry   string
+	fileBranchData bool
+	fileComponents bool
+	fileStyles     bool
+	fileMetrics    bool
+	nodesIDs       []string
+	nodesDepth     int
+	nodesGeometry  string
+)
+
 var fileCmd = &cobra.Command{
 	Use:   "file",
 	Short: "Get file information",
@@ -50,21 +63,19 @@ EXAMPLES
 		}
 
 		params := make(map[string]string)
-		if depth, err := cmd.Flags().GetInt("depth"); err == nil && depth > 0 {
-			if depth > 100 {
-				return fmt.Errorf("depth must be between 1 and 100, got %d", depth)
+		if fileDepth > 0 {
+			if fileDepth > 100 {
+				return fmt.Errorf("depth must be between 1 and 100, got %d", fileDepth)
 			}
-			params["depth"] = strconv.Itoa(depth)
-		} else if err != nil {
-			return fmt.Errorf("failed to get depth flag: %w", err)
+			params["depth"] = strconv.Itoa(fileDepth)
 		}
-		if version, err := cmd.Flags().GetString("version"); err == nil && version != "" {
-			params["version"] = version
+		if fileVersionID != "" {
+			params["version"] = fileVersionID
 		}
-		if geometry, err := cmd.Flags().GetString("geometry"); err == nil && geometry != "" {
-			params["geometry"] = geometry
+		if fileGeometry != "" {
+			params["geometry"] = fileGeometry
 		}
-		if branchData, err := cmd.Flags().GetBool("branch-data"); err == nil && branchData {
+		if fileBranchData {
 			params["branch_data"] = "true"
 		}
 
@@ -78,38 +89,13 @@ EXAMPLES
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch file: %s", fileKey))
 		}
 
-		// Check which filters are enabled
-		showComponents, err := cmd.Flags().GetBool("components")
-		if err != nil {
-			return fmt.Errorf("failed to get components flag: %w", err)
-		}
-		showStyles, err := cmd.Flags().GetBool("styles")
-		if err != nil {
-			return fmt.Errorf("failed to get styles flag: %w", err)
-		}
-		showVariables, err := cmd.Flags().GetBool("variables")
-		if err != nil {
-			return fmt.Errorf("failed to get variables flag: %w", err)
-		}
-		showMetrics, err := cmd.Flags().GetBool("metrics")
-		if err != nil {
-			return fmt.Errorf("failed to get metrics flag: %w", err)
-		}
+		hasFilter := fileComponents || fileStyles || fileMetrics
 
-		// If any filter is set, only show those sections
-		hasFilter := showComponents || showStyles || showVariables || showMetrics
-
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
-
-			// If filters are set, output only the filtered data in a more useful format
 			if hasFilter {
 				filteredOutput := make(map[string]interface{})
 
-				if showComponents {
+				if fileComponents {
 					// Format components as an array with nodeId included
 					components := make([]map[string]interface{}, 0)
 					for nodeID, comp := range file.Components {
@@ -140,7 +126,7 @@ EXAMPLES
 					}
 				}
 
-				if showStyles {
+				if fileStyles {
 					// Format styles as an array with nodeId included
 					styles := make([]map[string]interface{}, 0)
 					for nodeID, style := range file.Styles {
@@ -159,7 +145,7 @@ EXAMPLES
 					}
 				}
 
-				if showMetrics {
+				if fileMetrics {
 					filteredOutput["file"] = map[string]interface{}{
 						"name":          file.Name,
 						"lastModified":  file.LastModified,
@@ -185,16 +171,13 @@ EXAMPLES
 
 		// Show filtered output
 		if hasFilter {
-			if showComponents {
+			if fileComponents {
 				displayComponents(file)
 			}
-			if showStyles {
+			if fileStyles {
 				displayStyles(file)
 			}
-			if showVariables {
-				displayVariables(fileKey)
-			}
-			if showMetrics {
+			if fileMetrics {
 				displayMetrics(file)
 			}
 		} else {
@@ -291,17 +274,6 @@ func displayStyles(file *figma.FileResponse) {
 	}
 }
 
-// displayVariables shows variable information.
-// Variables require a separate API call and are not included in the file response.
-func displayVariables(fileKey string) {
-	utils.Header("VARIABLES")
-
-	utils.Info("Variables are not included in file response. Use 'fig variables local' or 'fig variables published' to view variables.")
-	utils.KeyValue("File Key", fileKey)
-	utils.KeyValue("Tip", "Run 'fig variables local "+fileKey+"' to see local variables")
-}
-
-// displayMetrics shows file metrics/statistics
 func displayMetrics(file *figma.FileResponse) {
 	utils.Header("FILE METRICS")
 
@@ -360,10 +332,6 @@ EXAMPLES
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch file metadata: %s", fileKey))
 		}
 
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
 			return outputJSON(meta.File)
 		}
@@ -415,30 +383,16 @@ var fileNodesCmd = &cobra.Command{
 			return handleAPIError(err, "Failed to initialize API client")
 		}
 
-		ids, err := cmd.Flags().GetStringSlice("ids")
-		if err != nil {
-			return fmt.Errorf("failed to get ids flag: %w", err)
-		}
-		listMode, err := cmd.Flags().GetBool("list")
-		if err != nil {
-			return fmt.Errorf("failed to get list flag: %w", err)
-		}
-		maxDepth, err := cmd.Flags().GetInt("depth")
-		if err != nil {
-			return fmt.Errorf("failed to get depth flag: %w", err)
-		}
-
-		// If no IDs provided, list nodes from the file
-		if len(ids) == 0 || listMode {
+		if len(nodesIDs) == 0 {
 			var file *figma.FileResponse
 			err = utils.WithSpinner("Fetching file structure", func() error {
 				var err error
 				params := map[string]string{}
-				if maxDepth > 0 {
-					if maxDepth > 100 {
-						return fmt.Errorf("depth must be between 1 and 100, got %d", maxDepth)
+				if nodesDepth > 0 {
+					if nodesDepth > 100 {
+						return fmt.Errorf("depth must be between 1 and 100, got %d", nodesDepth)
 					}
-					params["depth"] = strconv.Itoa(maxDepth)
+					params["depth"] = strconv.Itoa(nodesDepth)
 				}
 				file, err = client.GetFile(fileKey, params)
 				return err
@@ -447,13 +401,8 @@ var fileNodesCmd = &cobra.Command{
 				return handleAPIError(err, fmt.Sprintf("Failed to fetch file: %s", fileKey))
 			}
 
-			jsonOutput, err := getJSONFlag(cmd)
-			if err != nil {
-				return err
-			}
 			if jsonOutput {
-				// Output a simplified node tree as JSON
-				nodeTree := buildNodeTree(file.Document, maxDepth, 0)
+				nodeTree := buildNodeTree(file.Document, nodesDepth, 0)
 				return outputJSON(nodeTree)
 			}
 
@@ -462,39 +411,34 @@ var fileNodesCmd = &cobra.Command{
 			fmt.Fprintln(utils.GetOutputWriter())
 
 			if file.Document != nil {
-				printNodeTree(file.Document, 0, maxDepth)
+				printNodeTree(file.Document, 0, nodesDepth)
 			}
 			fmt.Fprintln(utils.GetOutputWriter())
 			utils.Info("Tip: Use 'fig file nodes <key> --ids \"<node-id>\"' to get specific node details")
 			return nil
 		}
 
-		// Fetch specific nodes by ID
 		params := make(map[string]string)
-		if maxDepth > 0 {
-			if maxDepth > 100 {
-				return fmt.Errorf("depth must be between 1 and 100, got %d", maxDepth)
+		if nodesDepth > 0 {
+			if nodesDepth > 100 {
+				return fmt.Errorf("depth must be between 1 and 100, got %d", nodesDepth)
 			}
-			params["depth"] = strconv.Itoa(maxDepth)
+			params["depth"] = strconv.Itoa(nodesDepth)
 		}
-		if geometry, err := cmd.Flags().GetString("geometry"); err == nil && geometry != "" {
-			params["geometry"] = geometry
+		if nodesGeometry != "" {
+			params["geometry"] = nodesGeometry
 		}
 
 		var nodes *figma.NodesResponse
 		err = utils.WithSpinner("Fetching nodes", func() error {
 			var err error
-			nodes, err = client.GetNodes(fileKey, ids, params)
+			nodes, err = client.GetNodes(fileKey, nodesIDs, params)
 			return err
 		})
 		if err != nil {
 			return handleAPIError(err, fmt.Sprintf("Failed to fetch nodes from file: %s", fileKey))
 		}
 
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
 			return outputJSON(nodes)
 		}
@@ -620,10 +564,6 @@ EXAMPLES
 			return handleAPIError(err, "Failed to fetch file versions")
 		}
 
-		jsonOutput, err := getJSONFlag(cmd)
-		if err != nil {
-			return err
-		}
 		if jsonOutput {
 			return outputJSON(versionsResp)
 		}
@@ -668,28 +608,26 @@ func displayVersions(versions *figma.VersionsResponse) {
 }
 
 func init() {
-	fileGetCmd.Flags().IntP("depth", "d", 0, "Depth of traversal in document tree")
-	fileGetCmd.Flags().String("version", "", "Specific version of the file to retrieve")
-	fileGetCmd.Flags().StringP("geometry", "g", "", "Include geometry paths")
-	fileGetCmd.Flags().Bool("branch-data", false, "Include branch data")
-	fileGetCmd.Flags().Bool("components", false, "Show only components")
-	fileGetCmd.Flags().Bool("styles", false, "Show only styles")
-	fileGetCmd.Flags().Bool("variables", false, "Show variables information")
-	fileGetCmd.Flags().Bool("metrics", false, "Show only file metrics/statistics")
-	fileGetCmd.Flags().Bool("json", false, "Output as JSON")
+	fileGetCmd.Flags().IntVarP(&fileDepth, "depth", "d", 0, "Depth of traversal in document tree")
+	fileGetCmd.Flags().StringVar(&fileVersionID, "version", "", "Specific version of the file to retrieve")
+	fileGetCmd.Flags().StringVarP(&fileGeometry, "geometry", "g", "", "Include geometry paths")
+	fileGetCmd.Flags().BoolVar(&fileBranchData, "branch-data", false, "Include branch data")
+	fileGetCmd.Flags().BoolVar(&fileComponents, "components", false, "Show only components")
+	fileGetCmd.Flags().BoolVar(&fileStyles, "styles", false, "Show only styles")
+	fileGetCmd.Flags().BoolVar(&fileMetrics, "metrics", false, "Show only file metrics/statistics")
+	addJSONFlag(fileGetCmd)
 
-	fileMetaCmd.Flags().Bool("json", false, "Output as JSON")
+	addJSONFlag(fileMetaCmd)
 
-	fileNodesCmd.Flags().StringSliceP("ids", "i", []string{}, "Comma-separated list of node IDs (omit to list all nodes)")
-	fileNodesCmd.Flags().BoolP("list", "l", false, "List all nodes in the file tree")
-	fileNodesCmd.Flags().IntP("depth", "d", 0, "Depth of traversal (0 = unlimited)")
-	fileNodesCmd.Flags().StringP("geometry", "g", "", "Include geometry paths")
-	fileNodesCmd.Flags().Bool("json", false, "Output as JSON")
+	fileNodesCmd.Flags().StringSliceVarP(&nodesIDs, "ids", "i", []string{}, "Comma-separated list of node IDs (omit to list all nodes)")
+	fileNodesCmd.Flags().IntVarP(&nodesDepth, "depth", "d", 0, "Depth of traversal (0 = unlimited)")
+	fileNodesCmd.Flags().StringVarP(&nodesGeometry, "geometry", "g", "", "Include geometry paths")
+	addJSONFlag(fileNodesCmd)
 
 	fileCmd.AddCommand(fileGetCmd)
 	fileCmd.AddCommand(fileMetaCmd)
 	fileCmd.AddCommand(fileNodesCmd)
 	fileCmd.AddCommand(fileVersionsCmd)
-	fileVersionsCmd.Flags().Bool("json", false, "Output as JSON")
+	addJSONFlag(fileVersionsCmd)
 	rootCmd.AddCommand(fileCmd)
 }
