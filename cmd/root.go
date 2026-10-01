@@ -70,7 +70,7 @@ LEARN MORE
 		utils.SetMarkdownOutput(md)
 	},
 	PersistentPostRun: func(cmd *cobra.Command, args []string) {
-		// Close output file if one was opened
+		maybeNotifyUpdate(cmd)
 		utils.CloseOutputFile()
 	},
 	SilenceUsage:  true,

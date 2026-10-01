@@ -203,6 +203,7 @@ EXAMPLES
 		}
 
 		fmt.Fprintln(utils.GetOutputWriter())
+		nextHint("fig file nodes %s --depth 2", fileKey)
 		return nil
 	},
 }
@@ -378,7 +379,7 @@ EXAMPLES
 var fileNodesCmd = &cobra.Command{
 	Use:   "nodes [file-key]",
 	Short: "List or get specific nodes",
-	Long:  "List all nodes in a file, or retrieve specific nodes by their IDs",
+	Long:  "List all nodes in a file, or retrieve specific nodes by their IDs. A Figma URL with ?node-id= is used when --ids is omitted.",
 	Args:  exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		fileKey := utils.ExtractFileKey(args[0])
@@ -391,7 +392,14 @@ var fileNodesCmd = &cobra.Command{
 			return handleAPIError(err, "Failed to initialize API client")
 		}
 
-		if len(nodesIDs) == 0 {
+		ids := append([]string{}, nodesIDs...)
+		if len(ids) == 0 {
+			if nodeID := utils.ExtractNodeID(args[0]); nodeID != "" {
+				ids = []string{nodeID}
+			}
+		}
+
+		if len(ids) == 0 {
 			var file *figma.FileResponse
 			err = utils.WithSpinner("Fetching file structure", func() error {
 				var err error
@@ -440,7 +448,7 @@ var fileNodesCmd = &cobra.Command{
 		var nodes *figma.NodesResponse
 		err = utils.WithSpinner("Fetching nodes", func() error {
 			var err error
-			nodes, err = client.GetNodes(fileKey, nodesIDs, params)
+			nodes, err = client.GetNodes(fileKey, ids, params)
 			return err
 		})
 		if err != nil {

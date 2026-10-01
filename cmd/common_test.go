@@ -405,6 +405,13 @@ func TestValidateDateFormatEdgeCases(t *testing.T) {
 	}
 }
 
+func TestNextHintSkippedForJSON(t *testing.T) {
+	orig := jsonOutput
+	jsonOutput = true
+	t.Cleanup(func() { jsonOutput = orig })
+	nextHint("fig file nodes %s --depth 2", "ABC123XYZ")
+}
+
 func TestSortedKeys(t *testing.T) {
 	got := sortedKeys(map[string]int{"c": 1, "a": 2, "b": 3})
 	want := []string{"a", "b", "c"}

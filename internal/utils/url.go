@@ -63,3 +63,48 @@ func ExtractFileKey(input string) string {
 	// If no pattern matched, return original input
 	return input
 }
+
+// ExtractNodeID returns the node id from a Figma URL query or fragment.
+// Copy-link URLs use ?node-id=1-23; the API expects 1:23.
+func ExtractNodeID(input string) string {
+	if strings.HasPrefix(input, "@") {
+		aliasName := strings.TrimPrefix(input, "@")
+		if aliasURL, exists := config.GetAlias(aliasName); exists {
+			input = aliasURL
+		} else {
+			return ""
+		}
+	} else if aliasURL, exists := config.GetAlias(input); exists {
+		input = aliasURL
+	}
+
+	if !strings.HasPrefix(input, "http://") && !strings.HasPrefix(input, "https://") {
+		return ""
+	}
+
+	parsedURL, err := url.Parse(input)
+	if err != nil {
+		return ""
+	}
+
+	if raw := parsedURL.Query().Get("node-id"); raw != "" {
+		return normalizeNodeID(raw)
+	}
+
+	if frag := parsedURL.Fragment; frag != "" {
+		if strings.HasPrefix(frag, "node-id=") {
+			return normalizeNodeID(strings.TrimPrefix(frag, "node-id="))
+		}
+		if vals, err := url.ParseQuery(frag); err == nil {
+			if raw := vals.Get("node-id"); raw != "" {
+				return normalizeNodeID(raw)
+			}
+		}
+	}
+
+	return ""
+}
+
+func normalizeNodeID(id string) string {
+	return strings.ReplaceAll(strings.TrimSpace(id), "-", ":")
+}
