@@ -23,7 +23,3 @@ coverage.html
 # OS files
 .DS_Store
 Thumbs.db
-
-# Docs (except README)
-*.md
-!README.md
