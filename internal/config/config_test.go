@@ -7,14 +7,17 @@ import (
 	"testing"
 )
 
-func TestConfigSaveAndLoad(t *testing.T) {
+func isolatedHome(t *testing.T) string {
+	t.Helper()
 	tmpDir := t.TempDir()
-	originalHome := os.Getenv("HOME")
+	t.Setenv("HOME", tmpDir)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv(TokenEnv, "")
+	return tmpDir
+}
 
-	// Override HOME for this test
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", originalHome)
-
+func TestConfigSaveAndLoad(t *testing.T) {
+	isolatedHome(t)
 	apiKey := "test_api_key_12345"
 
 	err := Save(apiKey)
@@ -38,8 +41,8 @@ func TestConfigSaveAndLoad(t *testing.T) {
 		t.Fatalf("Load() failed: %v", err)
 	}
 
-	if config.APIKey != apiKey {
-		t.Errorf("Load() returned APIKey = %q, want %q", config.APIKey, apiKey)
+	if config.Source != SourceFile {
+		t.Errorf("Load() Source = %q, want %q", config.Source, SourceFile)
 	}
 
 	config2, err := Load()
@@ -53,13 +56,7 @@ func TestConfigSaveAndLoad(t *testing.T) {
 }
 
 func TestConfigLoadNotFound(t *testing.T) {
-	// Create a temporary directory for testing
-	tmpDir := t.TempDir()
-	originalHome := os.Getenv("HOME")
-
-	// Override HOME for this test
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", originalHome)
+	isolatedHome(t)
 
 	// Try to load non-existent config
 	_, err := Load()
@@ -72,14 +69,7 @@ func TestConfigLoadNotFound(t *testing.T) {
 }
 
 func TestConfigRemove(t *testing.T) {
-	// Create a temporary directory for testing
-	tmpDir := t.TempDir()
-	originalHome := os.Getenv("HOME")
-
-	// Override HOME for this test
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", originalHome)
-
+	isolatedHome(t)
 	apiKey := "test_api_key_12345"
 
 	// Save config first
@@ -112,13 +102,7 @@ func TestConfigRemove(t *testing.T) {
 }
 
 func TestConfigExists(t *testing.T) {
-	// Create a temporary directory for testing
-	tmpDir := t.TempDir()
-	originalHome := os.Getenv("HOME")
-
-	// Override HOME for this test
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", originalHome)
+	isolatedHome(t)
 
 	// Should not exist initially
 	if Exists() {
@@ -138,13 +122,7 @@ func TestConfigExists(t *testing.T) {
 }
 
 func TestGetConfigPath(t *testing.T) {
-	// Create a temporary directory for testing
-	tmpDir := t.TempDir()
-	originalHome := os.Getenv("HOME")
-
-	// Override HOME for this test
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", originalHome)
+	tmpDir := isolatedHome(t)
 
 	path, err := getConfigPath()
 	if err != nil {
@@ -154,5 +132,51 @@ func TestGetConfigPath(t *testing.T) {
 	expectedPath := filepath.Join(tmpDir, ".config", "fig", "config.json")
 	if path != expectedPath {
 		t.Errorf("getConfigPath() = %q, want %q", path, expectedPath)
+	}
+}
+
+func TestLoadPrefersEnvOverFile(t *testing.T) {
+	isolatedHome(t)
+	if err := Save("file_token_12345"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(TokenEnv, "env_token_12345")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() failed: %v", err)
+	}
+	if cfg.APIKey != "env_token_12345" {
+		t.Errorf("APIKey = %q, want env token", cfg.APIKey)
+	}
+	if cfg.Source != SourceEnv {
+		t.Errorf("Source = %q, want %q", cfg.Source, SourceEnv)
+	}
+}
+
+func TestLoadUsesXDGConfigHome(t *testing.T) {
+	xdg := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Setenv(TokenEnv, "")
+
+	if err := Save("xdg_token_12345"); err != nil {
+		t.Fatal(err)
+	}
+
+	want := filepath.Join(xdg, "fig", "config.json")
+	if _, err := os.Stat(want); err != nil {
+		t.Fatalf("expected config at %s: %v", want, err)
+	}
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() failed: %v", err)
+	}
+	if cfg.APIKey != "xdg_token_12345" {
+		t.Errorf("APIKey = %q, want xdg token", cfg.APIKey)
+	}
+	if cfg.Path != want {
+		t.Errorf("Path = %q, want %q", cfg.Path, want)
 	}
 }

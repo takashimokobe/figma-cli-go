@@ -321,11 +321,10 @@ func TestValidateFileKey(t *testing.T) {
 }
 
 func TestGetClient(t *testing.T) {
-	originalHome := os.Getenv("HOME")
-	defer os.Setenv("HOME", originalHome)
-
 	tmpDir := t.TempDir()
-	os.Setenv("HOME", tmpDir)
+	t.Setenv("HOME", tmpDir)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("FIGMA_TOKEN", "")
 
 	client, err := getClient()
 	if err == nil {
