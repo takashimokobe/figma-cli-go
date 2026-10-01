@@ -165,31 +165,114 @@ fig alias set mydesign https://www.figma.com/design/YOUR_FILE_KEY/Design-Name
 fig file get @mydesign
 ```
 
-## Usage
+## Workflows
+
+Use `fig <command> --help` for flags. File keys, full Figma URLs, and `@aliases` all work where a file is required.
+
+### Inspect a file
+
+Check that you are logged in, then load metadata and optional catalogs.
 
 ```bash
-# Get file info
-fig file get <file-key-or-url>
-
-# Get file info as JSON
-fig file get <file-key-or-url> --json -o dist/file.json
-
-# Export images by node ID
-fig image <file-key> --ids "1:23,4:56"
-
-# Export all components from a file
-fig image <file-key> --components
-
-# Export components and download to directory
-fig image <file-key> --components --dir ./icons
-
-# List comments
-fig comments list <file-key>
-
-# Create aliases for files
-fig alias set myfile "https://www.figma.com/design/..."
-fig file get myfile
+fig doctor
+fig file get "https://www.figma.com/design/<key>/Name"
+fig file get <key> --components
+fig file get <key> --styles
+fig file get <key> --metrics
 ```
+
+`--styles` lists name, type, and description. It does not export CSS, hex, or typography values.
+
+### Open a selected layer
+
+In Figma, Copy link to selection, then paste the URL. `?node-id=1-23` becomes `1:23`.
+
+```bash
+fig file nodes "https://www.figma.com/design/<key>/Name?node-id=1-23"
+fig file nodes "https://www.figma.com/design/<key>/Name?node-id=1-23" --depth 2
+fig image "https://www.figma.com/design/<key>/Name?node-id=1-23"
+```
+
+`file nodes --json` returns id, name, type, and children only. Fills, bound style ids, and typography are not included.
+
+### Export assets
+
+```bash
+fig image <key> --ids "1:23,4:56"
+fig image <key> --ids "1:23" --format png --scale 2
+fig image <key> --components --dir ./icons
+fig image <key> --components --dir ./icons --json
+```
+
+`--dir --json` writes files and prints a download manifest on stdout.
+
+### Tokens (Enterprise)
+
+```bash
+fig variables local <key>
+fig variables local <key> --json -o tokens.json
+fig variables published <key>
+```
+
+### Comments
+
+```bash
+fig comments list <key>
+fig comments add <key> --message "Please check spacing" --node-id "1:23"
+fig comments delete <key> <comment-id>
+```
+
+### Team files
+
+```bash
+fig projects list <team-id>
+fig projects files <project-id>
+```
+
+### Shortcuts
+
+```bash
+fig alias set mydesign "https://www.figma.com/design/<key>/Name"
+fig file get @mydesign
+fig alias list
+```
+
+### CI and scripts
+
+```bash
+export FIGMA_TOKEN=figd_your_token_here
+fig file get <key> --json --no-spinner --no-color -o dist/file.json
+```
+
+Status lines, `Next:` hints, and the optional update notice go to stderr. Keep stdout for data.
+
+## Using with AI agents
+
+Treat `fig` as the Figma REST client for Cursor, Claude Code, or any agent that can run shell commands.
+
+**Auth.** Set `FIGMA_TOKEN` in the agent environment. Do not put tokens in prompts or commit them. Run `fig doctor` first. Stop on 401 or 403; the client does not retry those.
+
+**Machine output.** Always pass `--json` and `--no-spinner`. Parse stdout only. Ignore stderr (`Next:` hints, spinner, optional update notice).
+
+**Start narrow.** Use `fig file get <key> --json` for name, version, and counts. For one screen, pass the user’s Copy-link URL or `--ids` plus `--depth`. Do not dump a whole file into context.
+
+**Assets.** Download with `--dir` and read paths from the JSON manifest:
+
+```bash
+fig image "<url-or-key>" --ids "1:23" --dir ./exports --json --no-spinner
+```
+
+### Suggested loop
+
+```bash
+fig doctor --no-spinner
+fig file get "<url-or-key>" --json --no-spinner
+fig file nodes "<url>?node-id=1-23" --depth 2 --json --no-spinner
+# if you need a screenshot:
+fig image "<url>?node-id=1-23" --dir ./exports --json --no-spinner
+```
+
+**Limits.** The file, nodes, and images endpoints are rate-limited (about 10–30 requests per minute). Do not retry 401. `fig file get --styles` is a name catalog only. Node `--json` payloads do not include fills, bound style ids, or type details.
 
 ## Commands
 
@@ -197,12 +280,14 @@ fig file get myfile
 fig auth login|status|token|logout     Manage authentication
 fig alias set|list|get|delete      Manage file aliases
 fig file get|meta|nodes|versions   Get file information
+fig file get --components|--styles Filter components or styles
 fig image                          Export images from nodes
 fig comments list|add|delete       Manage comments
 fig projects list|files            List projects/files
 fig variables local|published      Get variables
 fig analytics                      Library analytics (Enterprise)
 fig me                             Current user info
+fig doctor                         Check that fig is ready to use
 fig version                        Show version info
 ```
 
