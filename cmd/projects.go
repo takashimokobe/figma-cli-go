@@ -53,10 +53,11 @@ var projectsListCmd = &cobra.Command{
 			return nil
 		}
 
-		utils.TableHeader("Project ID", "Name")
+		table := utils.NewTable("Project ID", "Name")
 		for _, project := range projects.Projects {
-			utils.TableRow(project.ID, project.Name)
+			table.AddRow(project.ID, project.Name)
 		}
+		table.Render()
 		fmt.Fprintln(utils.GetOutputWriter())
 		return nil
 	},
@@ -98,23 +99,22 @@ var projectsFilesCmd = &cobra.Command{
 			return nil
 		}
 
-		utils.TableHeader("File Key", "Name", "Last Modified")
+		table := utils.NewTable("File Key", "Name", "Last Modified")
 		for _, file := range files.Files {
 			lastModified := "N/A"
 			if file.LastModified != "" {
 				lastModified = utils.FormatDate(file.LastModified)
 			}
-			utils.TableRow(file.Key, file.Name, lastModified)
+			table.AddRow(file.Key, file.Name, lastModified)
 		}
+		table.Render()
 		fmt.Fprintln(utils.GetOutputWriter())
 		return nil
 	},
 }
 
 func init() {
-	addJSONFlag(projectsListCmd)
 	projectsFilesCmd.Flags().BoolVar(&projectBranchData, "branch-data", false, "Include branch data")
-	addJSONFlag(projectsFilesCmd)
 
 	projectsCmd.AddCommand(projectsListCmd)
 	projectsCmd.AddCommand(projectsFilesCmd)

@@ -222,28 +222,30 @@ func displayComponents(file *figma.FileResponse) {
 
 	if len(file.Components) > 0 {
 		utils.Section(fmt.Sprintf("Components (%d)", len(file.Components)))
-		utils.TableHeader("Node ID", "Name", "Description")
+		table := utils.NewTable("Node ID", "Name", "Description")
 		for _, nodeID := range sortedKeys(file.Components) {
 			component := file.Components[nodeID]
 			desc := component.Description
 			if desc == "" {
 				desc = "-"
 			}
-			utils.TableRow(nodeID, component.Name, desc)
+			table.AddRow(nodeID, component.Name, desc)
 		}
+		table.Render()
 	}
 
 	if len(file.ComponentSets) > 0 {
 		utils.Section(fmt.Sprintf("Component Sets (%d)", len(file.ComponentSets)))
-		utils.TableHeader("Node ID", "Name", "Description")
+		table := utils.NewTable("Node ID", "Name", "Description")
 		for _, nodeID := range sortedKeys(file.ComponentSets) {
 			componentSet := file.ComponentSets[nodeID]
 			desc := componentSet.Description
 			if desc == "" {
 				desc = "-"
 			}
-			utils.TableRow(nodeID, componentSet.Name, desc)
+			table.AddRow(nodeID, componentSet.Name, desc)
 		}
+		table.Render()
 	}
 }
 
@@ -268,15 +270,16 @@ func displayStyles(file *figma.FileResponse) {
 	}
 
 	utils.Section(fmt.Sprintf("All Styles (%d)", len(file.Styles)))
-	utils.TableHeader("Node ID", "Name", "Type", "Description")
+	table := utils.NewTable("Node ID", "Name", "Type", "Description")
 	for _, nodeID := range sortedKeys(file.Styles) {
 		style := file.Styles[nodeID]
 		desc := style.Description
 		if desc == "" {
 			desc = "-"
 		}
-		utils.TableRow(nodeID, style.Name, style.StyleType, desc)
+		table.AddRow(nodeID, style.Name, style.StyleType, desc)
 	}
+	table.Render()
 }
 
 func displayMetrics(file *figma.FileResponse) {
@@ -454,15 +457,16 @@ var fileNodesCmd = &cobra.Command{
 			return nil
 		}
 
-		utils.TableHeader("Node ID", "Name", "Type")
+		table := utils.NewTable("Node ID", "Name", "Type")
 		for _, nodeID := range sortedKeys(nodes.Nodes) {
 			nodeResp := nodes.Nodes[nodeID]
 			if nodeResp.Document != nil {
-				utils.TableRow(nodeID, nodeResp.Document.Name, nodeResp.Document.Type)
+				table.AddRow(nodeID, nodeResp.Document.Name, nodeResp.Document.Type)
 			} else {
-				utils.TableRow(nodeID, "N/A", "N/A")
+				table.AddRow(nodeID, "N/A", "N/A")
 			}
 		}
+		table.Render()
 		fmt.Fprintln(utils.GetOutputWriter())
 		return nil
 	},
@@ -590,7 +594,7 @@ func displayVersions(versions *figma.VersionsResponse) {
 	utils.KeyValue("Total Versions", fmt.Sprintf("%d", len(versions.Versions)))
 	utils.Section("Version History")
 
-	utils.TableHeader("ID", "Label", "Created At", "User", "Description")
+	table := utils.NewTable("ID", "Label", "Created At", "User", "Description")
 	for _, version := range versions.Versions {
 		label := version.Label
 		if label == "" {
@@ -609,8 +613,9 @@ func displayVersions(versions *figma.VersionsResponse) {
 			desc = "-"
 		}
 		createdAt := utils.FormatDate(version.CreatedAt)
-		utils.TableRow(version.ID, label, createdAt, user, desc)
+		table.AddRow(version.ID, label, createdAt, user, desc)
 	}
+	table.Render()
 }
 
 func init() {
@@ -621,19 +626,14 @@ func init() {
 	fileGetCmd.Flags().BoolVar(&fileComponents, "components", false, "Show only components")
 	fileGetCmd.Flags().BoolVar(&fileStyles, "styles", false, "Show only styles")
 	fileGetCmd.Flags().BoolVar(&fileMetrics, "metrics", false, "Show only file metrics/statistics")
-	addJSONFlag(fileGetCmd)
-
-	addJSONFlag(fileMetaCmd)
 
 	fileNodesCmd.Flags().StringSliceVarP(&nodesIDs, "ids", "i", []string{}, "Comma-separated list of node IDs (omit to list all nodes)")
 	fileNodesCmd.Flags().IntVarP(&nodesDepth, "depth", "d", 0, "Depth of traversal (0 = unlimited)")
 	fileNodesCmd.Flags().StringVarP(&nodesGeometry, "geometry", "g", "", "Include geometry paths")
-	addJSONFlag(fileNodesCmd)
 
 	fileCmd.AddCommand(fileGetCmd)
 	fileCmd.AddCommand(fileMetaCmd)
 	fileCmd.AddCommand(fileNodesCmd)
 	fileCmd.AddCommand(fileVersionsCmd)
-	addJSONFlag(fileVersionsCmd)
 	rootCmd.AddCommand(fileCmd)
 }

@@ -225,10 +225,11 @@ EXAMPLES
 			fmt.Fprintln(utils.GetOutputWriter())
 		}
 
-		utils.TableHeader("Node ID", "Image URL")
+		table := utils.NewTable("Node ID", "Image URL")
 		for _, nodeID := range sortedKeys(allImages) {
-			utils.TableRow(nodeID, allImages[nodeID])
+			table.AddRow(nodeID, allImages[nodeID])
 		}
+		table.Render()
 		fmt.Fprintln(utils.GetOutputWriter())
 		return nil
 	},
@@ -242,9 +243,8 @@ func init() {
 	imageCmd.Flags().BoolVar(&imageSVGIncludeID, "svg-include-id", false, "Include node ID in SVG")
 	imageCmd.Flags().BoolVar(&imageSVGSimplifyStroke, "svg-simplify-stroke", false, "Simplify strokes in SVG")
 	imageCmd.Flags().BoolVar(&imageAbsoluteBounds, "use-absolute-bounds", false, "Use absolute bounds")
-	imageCmd.Flags().StringVarP(&imageDir, "dir", "d", "", "Download images to directory")
+	imageCmd.Flags().StringVar(&imageDir, "dir", "", "Download images to directory")
 	imageCmd.Flags().IntVarP(&imageLimit, "limit", "l", 0, "Limit number of images to download (0 = all)")
-	addJSONFlag(imageCmd)
 	rootCmd.AddCommand(imageCmd)
 }
 
