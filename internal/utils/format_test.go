@@ -87,13 +87,17 @@ func TestKeyValue(t *testing.T) {
 	}
 }
 
-func TestSuccess(t *testing.T) {
+func captureStatus(t *testing.T) (*bytes.Buffer, func()) {
+	t.Helper()
 	var buf bytes.Buffer
-	outputWriter = &buf
-	defer func() {
-		outputWriter = os.Stdout
-		ResetOutput()
-	}()
+	orig := statusWriter
+	statusWriter = &buf
+	return &buf, func() { statusWriter = orig }
+}
+
+func TestSuccess(t *testing.T) {
+	buf, restore := captureStatus(t)
+	defer restore()
 
 	Success("Operation completed")
 	output := buf.String()
@@ -103,12 +107,8 @@ func TestSuccess(t *testing.T) {
 }
 
 func TestError(t *testing.T) {
-	var buf bytes.Buffer
-	outputWriter = &buf
-	defer func() {
-		outputWriter = os.Stdout
-		ResetOutput()
-	}()
+	buf, restore := captureStatus(t)
+	defer restore()
 
 	Error("Something went wrong")
 	output := buf.String()
@@ -118,12 +118,8 @@ func TestError(t *testing.T) {
 }
 
 func TestInfo(t *testing.T) {
-	var buf bytes.Buffer
-	outputWriter = &buf
-	defer func() {
-		outputWriter = os.Stdout
-		ResetOutput()
-	}()
+	buf, restore := captureStatus(t)
+	defer restore()
 
 	Info("Information message")
 	output := buf.String()
@@ -133,12 +129,8 @@ func TestInfo(t *testing.T) {
 }
 
 func TestWarning(t *testing.T) {
-	var buf bytes.Buffer
-	outputWriter = &buf
-	defer func() {
-		outputWriter = os.Stdout
-		ResetOutput()
-	}()
+	buf, restore := captureStatus(t)
+	defer restore()
 
 	Warning("Warning message")
 	output := buf.String()
@@ -342,12 +334,8 @@ func TestTableRow(t *testing.T) {
 }
 
 func TestEmptyState(t *testing.T) {
-	var buf bytes.Buffer
-	outputWriter = &buf
-	defer func() {
-		outputWriter = os.Stdout
-		ResetOutput()
-	}()
+	buf, restore := captureStatus(t)
+	defer restore()
 
 	EmptyState("No data available")
 	output := buf.String()

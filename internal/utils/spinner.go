@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"time"
+
+	"golang.org/x/term"
 )
 
 var (
@@ -39,11 +41,16 @@ type Spinner struct {
 	doneChan chan bool
 }
 
+func isTerminal(f *os.File) bool {
+	if f == nil {
+		return false
+	}
+	return term.IsTerminal(int(f.Fd()))
+}
+
 // NewSpinner creates a new spinner with a message
 func NewSpinner(message string) *Spinner {
 	if !spinnerEnabled {
-		// If spinners are disabled, print to stderr (for JSON output compatibility)
-		fmt.Fprint(os.Stderr, message+"... ")
 		return nil
 	}
 
@@ -97,10 +104,6 @@ func (s *Spinner) Stop() {
 
 func (s *Spinner) StopWithError(message string) {
 	if s == nil {
-		// Output to stderr when spinners are disabled
-		if message != "" {
-			fmt.Fprintln(os.Stderr, "error:", message)
-		}
 		return
 	}
 
@@ -137,19 +140,19 @@ func WithSpinner(message string, fn func() error) error {
 	return nil
 }
 
-// CheckColorSupport checks if colors should be enabled based on environment
+// CheckColorSupport checks if colors should be enabled for the current output writer
 func CheckColorSupport() bool {
-	// Check NO_COLOR environment variable (standard)
 	if os.Getenv("NO_COLOR") != "" {
 		return false
 	}
-
-	// Check if output is a TTY
-	fileInfo, err := os.Stdout.Stat()
-	if err != nil {
+	f, ok := outputWriter.(*os.File)
+	if !ok {
 		return false
 	}
+	return isTerminal(f)
+}
 
-	// Check if it's a character device (terminal)
-	return (fileInfo.Mode() & os.ModeCharDevice) != 0
+// CheckSpinnerSupport reports whether stderr is a TTY that can show a spinner
+func CheckSpinnerSupport() bool {
+	return isTerminal(os.Stderr)
 }

@@ -397,3 +397,19 @@ func TestValidateDateFormatEdgeCases(t *testing.T) {
 		})
 	}
 }
+
+func TestSortedKeys(t *testing.T) {
+	got := sortedKeys(map[string]int{"c": 1, "a": 2, "b": 3})
+	want := []string{"a", "b", "c"}
+	if len(got) != len(want) {
+		t.Fatalf("sortedKeys() = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("sortedKeys() = %v, want %v", got, want)
+		}
+	}
+	if got := sortedKeys(map[string]int{}); len(got) != 0 {
+		t.Errorf("sortedKeys(empty) = %v, want empty", got)
+	}
+}
