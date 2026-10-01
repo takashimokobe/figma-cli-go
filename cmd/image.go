@@ -68,6 +68,11 @@ EXAMPLES
 		}
 
 		ids := append([]string{}, imageIDs...)
+		if len(ids) == 0 && !imageComponents {
+			if nodeID := utils.ExtractNodeID(args[0]); nodeID != "" {
+				ids = []string{nodeID}
+			}
+		}
 		componentNames := make(map[string]string)
 		componentDescriptions := make(map[string]string)
 		parentContainers := make(map[string]string)
@@ -250,12 +255,13 @@ EXAMPLES
 		}
 		table.Render()
 		fmt.Fprintln(utils.GetOutputWriter())
+		nextHint("fig image %s --dir ./exports", fileKey)
 		return nil
 	},
 }
 
 func init() {
-	imageCmd.Flags().StringSliceVarP(&imageIDs, "ids", "i", []string{}, "Comma-separated list of node IDs")
+	imageCmd.Flags().StringSliceVarP(&imageIDs, "ids", "i", []string{}, "Comma-separated list of node IDs (or a URL with ?node-id=)")
 	imageCmd.Flags().BoolVar(&imageComponents, "components", false, "Export images for all components")
 	imageCmd.Flags().StringVarP(&imageFormat, "format", "f", "svg", "Image format (png, jpg, svg, pdf)")
 	imageCmd.Flags().Float32VarP(&imageScale, "scale", "s", 0, "Image scale (1, 2, 4)")

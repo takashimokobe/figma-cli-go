@@ -191,7 +191,7 @@ func displayUsagesAnalytics(analytics *figma.LibraryAnalyticsUsagesResponse, gro
 }
 
 // runAnalyticsActionsCommand handles actions analytics commands
-func runAnalyticsActionsCommand(cmd *cobra.Command, args []string, config analyticsConfig) error {
+func runAnalyticsActionsCommand(args []string, config analyticsConfig) error {
 	libraryKey := utils.ExtractFileKey(args[0])
 	if err := validateFileKey(libraryKey); err != nil {
 		return err
@@ -226,7 +226,7 @@ func runAnalyticsActionsCommand(cmd *cobra.Command, args []string, config analyt
 }
 
 // runAnalyticsUsagesCommand handles usages analytics commands
-func runAnalyticsUsagesCommand(cmd *cobra.Command, args []string, config analyticsConfig) error {
+func runAnalyticsUsagesCommand(args []string, config analyticsConfig) error {
 	libraryKey := utils.ExtractFileKey(args[0])
 	if err := validateFileKey(libraryKey); err != nil {
 		return err
@@ -270,7 +270,7 @@ var analyticsComponentActionsCmd = &cobra.Command{
   fig analytics component-actions ABC123XYZ --json`,
 	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return runAnalyticsActionsCommand(cmd, args, analyticsConfig{
+		return runAnalyticsActionsCommand(args, analyticsConfig{
 			analyticsType:     "component",
 			defaultGroupBy:    "component",
 			supportsDateRange: true,
@@ -290,7 +290,7 @@ var analyticsComponentUsagesCmd = &cobra.Command{
   fig analytics component-usages ABC123XYZ --json`,
 	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return runAnalyticsUsagesCommand(cmd, args, analyticsConfig{
+		return runAnalyticsUsagesCommand(args, analyticsConfig{
 			analyticsType:  "component",
 			defaultGroupBy: "component",
 			header:         "COMPONENT USAGES ANALYTICS",
@@ -310,7 +310,7 @@ var analyticsStyleActionsCmd = &cobra.Command{
   fig analytics style-actions ABC123XYZ --json`,
 	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return runAnalyticsActionsCommand(cmd, args, analyticsConfig{
+		return runAnalyticsActionsCommand(args, analyticsConfig{
 			analyticsType:     "style",
 			defaultGroupBy:    "style",
 			supportsDateRange: true,
@@ -330,7 +330,7 @@ var analyticsStyleUsagesCmd = &cobra.Command{
   fig analytics style-usages ABC123XYZ --json`,
 	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return runAnalyticsUsagesCommand(cmd, args, analyticsConfig{
+		return runAnalyticsUsagesCommand(args, analyticsConfig{
 			analyticsType:  "style",
 			defaultGroupBy: "style",
 			header:         "STYLE USAGES ANALYTICS",
@@ -350,7 +350,7 @@ var analyticsVariableActionsCmd = &cobra.Command{
   fig analytics variable-actions ABC123XYZ --json`,
 	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return runAnalyticsActionsCommand(cmd, args, analyticsConfig{
+		return runAnalyticsActionsCommand(args, analyticsConfig{
 			analyticsType:     "variable",
 			defaultGroupBy:    "variable",
 			supportsDateRange: true,
@@ -370,7 +370,7 @@ var analyticsVariableUsagesCmd = &cobra.Command{
   fig analytics variable-usages ABC123XYZ --json`,
 	Args: exactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return runAnalyticsUsagesCommand(cmd, args, analyticsConfig{
+		return runAnalyticsUsagesCommand(args, analyticsConfig{
 			analyticsType:  "variable",
 			defaultGroupBy: "variable",
 			header:         "VARIABLE USAGES ANALYTICS",

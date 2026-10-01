@@ -24,6 +24,25 @@ type Config struct {
 	Path   string `json:"-"`
 }
 
+func Dir() (string, error) {
+	return configDir()
+}
+
+func Path() (string, error) {
+	return getConfigPath()
+}
+
+func CacheDir() (string, error) {
+	if xdg := os.Getenv("XDG_CACHE_HOME"); xdg != "" {
+		return filepath.Join(xdg, "fig"), nil
+	}
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("failed to get home directory: %w", err)
+	}
+	return filepath.Join(homeDir, ".cache", "fig"), nil
+}
+
 func configDir() (string, error) {
 	if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" {
 		return filepath.Join(xdg, "fig"), nil

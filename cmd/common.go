@@ -35,6 +35,13 @@ const (
 
 var jsonOutput bool
 
+func nextHint(format string, args ...any) {
+	if jsonOutput {
+		return
+	}
+	utils.Info("Next: " + fmt.Sprintf(format, args...))
+}
+
 func sortedKeys[K cmp.Ordered, V any](m map[K]V) []K {
 	keys := make([]K, 0, len(m))
 	for k := range m {

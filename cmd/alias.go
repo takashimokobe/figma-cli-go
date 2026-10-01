@@ -116,7 +116,7 @@ var aliasListCmd = &cobra.Command{
 
 		if len(aliases) == 0 {
 			utils.EmptyState("No aliases configured")
-			utils.Info("Create one with: fig alias set <name> <file-key>")
+			nextHint("fig alias set <name> <file-key>")
 			return nil
 		}
 

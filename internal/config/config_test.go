@@ -121,6 +121,43 @@ func TestConfigExists(t *testing.T) {
 	}
 }
 
+func TestDirAndPath(t *testing.T) {
+	tmpDir := isolatedHome(t)
+
+	dir, err := Dir()
+	if err != nil {
+		t.Fatalf("Dir() failed: %v", err)
+	}
+	wantDir := filepath.Join(tmpDir, ".config", "fig")
+	if dir != wantDir {
+		t.Errorf("Dir() = %q, want %q", dir, wantDir)
+	}
+
+	path, err := Path()
+	if err != nil {
+		t.Fatalf("Path() failed: %v", err)
+	}
+	wantPath := filepath.Join(wantDir, "config.json")
+	if path != wantPath {
+		t.Errorf("Path() = %q, want %q", path, wantPath)
+	}
+}
+
+func TestCacheDirUsesXDG(t *testing.T) {
+	xdg := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", xdg)
+
+	dir, err := CacheDir()
+	if err != nil {
+		t.Fatalf("CacheDir() failed: %v", err)
+	}
+	want := filepath.Join(xdg, "fig")
+	if dir != want {
+		t.Errorf("CacheDir() = %q, want %q", dir, want)
+	}
+}
+
 func TestGetConfigPath(t *testing.T) {
 	tmpDir := isolatedHome(t)
 

@@ -66,3 +66,51 @@ func TestExtractFileKey(t *testing.T) {
 		})
 	}
 }
+
+func TestExtractNodeID(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "copy link hyphen node-id",
+			input:    "https://www.figma.com/design/abc123/Name?node-id=1-23",
+			expected: "1:23",
+		},
+		{
+			name:     "colon node-id",
+			input:    "https://www.figma.com/design/abc123/Name?node-id=1:23",
+			expected: "1:23",
+		},
+		{
+			name:     "hash node-id",
+			input:    "https://www.figma.com/design/abc123/Name#node-id=4-56",
+			expected: "4:56",
+		},
+		{
+			name:     "bare key has no node",
+			input:    "abc123",
+			expected: "",
+		},
+		{
+			name:     "url without node-id",
+			input:    "https://www.figma.com/design/abc123/Name",
+			expected: "",
+		},
+		{
+			name:     "empty string",
+			input:    "",
+			expected: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := ExtractNodeID(tt.input)
+			if result != tt.expected {
+				t.Errorf("ExtractNodeID(%q) = %q, want %q", tt.input, result, tt.expected)
+			}
+		})
+	}
+}

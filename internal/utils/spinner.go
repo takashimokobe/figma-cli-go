@@ -59,6 +59,10 @@ func isTerminal(f *os.File) bool {
 	return term.IsTerminal(int(f.Fd()))
 }
 
+func IsStderrTerminal() bool {
+	return isTerminal(os.Stderr)
+}
+
 // NewSpinner creates a new spinner with a message
 func NewSpinner(message string) *Spinner {
 	if !spinnerEnabled {
